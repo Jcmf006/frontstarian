@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { ingestText } from "../../api.js";
+import { documentsService } from "../../services";
+import { extractErrorMessage } from "../../helpers/errors.js";
 
 export function TextSection({ onResult, toast }) {
   const [text, setText] = useState("");
@@ -10,11 +11,13 @@ export function TextSection({ onResult, toast }) {
     if (!text.trim()) { toast("Texto vazio", "error"); return; }
     setLoading(true);
     try {
-      const res = await ingestText(text.trim(), sourceName || "texto-direto");
-      onResult(`Texto indexado com sucesso!\n\nID: <strong>${res.id.slice(0, 8)}…</strong> · fonte: <strong>${sourceName}</strong>. Quer fazer uma busca agora?`);
+      const res = await documentsService.ingestText(text.trim(), sourceName || "texto-direto");
+      const docId = res.document_id ?? res.id ?? res.version?.id;
+      const idTag = docId ? `ID: <strong>${String(docId).slice(0, 8)}…</strong>` : "fonte registrada";
+      onResult(`Texto indexado com sucesso!\n\n${idTag} · fonte: <strong>${sourceName}</strong>. Quer fazer uma busca agora?`);
       setText("");
     } catch (e) {
-      toast(e.message, "error");
+      toast(extractErrorMessage(e), "error");
     } finally {
       setLoading(false);
     }

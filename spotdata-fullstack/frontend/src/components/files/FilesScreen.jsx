@@ -1,41 +1,30 @@
 import { useEffect, useState } from "react";
-import { listDocuments } from "../../api.js";
+import { documentsService } from "../../services";
+import { extractErrorMessage } from "../../helpers/errors.js";
 
 const KANBAN_COLUMNS = [
-  { key: "pdf",   label: "PDF",    color: "#9D6EFF" },
-  { key: "foto",  label: "Imagem", color: "#F2B559" },
-  { key: "texto", label: "Texto",  color: "#5DCAA5" },
+  { key: "documents", label: "Documentos", color: "#9D6EFF" },
+  { key: "images",    label: "Imagens",    color: "#F2B559" },
+  { key: "text",      label: "Texto",      color: "#5DCAA5" },
 ];
 
 function groupDocsForKanban(docs) {
-  const buckets = { pdf: new Map(), foto: new Map(), texto: new Map() };
+  const buckets = { documents: [], images: [], text: [] };
 
   for (const d of docs) {
-    const type = (d.content_type || "").toLowerCase();
-    const bucket = buckets[type];
-    if (!bucket) continue;
-    const source = d.source_name || "—";
-    if (!bucket.has(source)) bucket.set(source, []);
-    bucket.get(source).push(d);
+    const cat = (d.category || "").toLowerCase();
+    if (buckets[cat]) buckets[cat].push(d);
   }
 
-  const sortVersions = (a, b) => {
-    const va = Number(a.version) || 0;
-    const vb = Number(b.version) || 0;
-    if (vb !== va) return vb - va;
-    const da = a.created_at ? Date.parse(a.created_at) : 0;
-    const db = b.created_at ? Date.parse(b.created_at) : 0;
+  const sortDocs = (a, b) => {
+    const da = a.uploaded_at ? Date.parse(a.uploaded_at) : 0;
+    const db = b.uploaded_at ? Date.parse(b.uploaded_at) : 0;
     return db - da;
   };
 
   return KANBAN_COLUMNS.map((col) => ({
     ...col,
-    items: Array.from(buckets[col.key].entries())
-      .map(([source, versions]) => ({
-        source,
-        versions: versions.slice().sort(sortVersions),
-      }))
-      .sort((a, b) => a.source.localeCompare(b.source)),
+    items: buckets[col.key].slice().sort(sortDocs),
   }));
 }
 
@@ -47,11 +36,11 @@ export function FilesScreen({ onSuggestion, toast }) {
   const load = async () => {
     setLoading(true);
     try {
-      const res = await listDocuments();
-      setDocs(res.documents ?? res.results ?? []);
+      const res = await documentsService.list({ limit: 200 });
+      setDocs(res.items ?? res.documents ?? res.results ?? []);
       setLoaded(true);
     } catch (e) {
-      toast(e.message, "error");
+      toast(extractErrorMessage(e), "error");
     } finally {
       setLoading(false);
     }
@@ -117,28 +106,30 @@ export function FilesScreen({ onSuggestion, toast }) {
                       {loading && !loaded ? "carregando…" : "vazio"}
                     </div>
                   ) : (
-                    col.items.map((group) => {
-                      const latest = group.versions[0];
-                      const date = latest?.created_at
-                        ? new Date(latest.created_at).toLocaleDateString("pt-BR")
+                    col.items.map((doc) => {
+                      const date = doc.uploaded_at
+                        ? new Date(doc.uploaded_at).toLocaleDateString("pt-BR")
                         : "—";
+                      const versionsCount = doc.versions_count ?? 0;
+                      const latest = doc.latest_version;
                       return (
-                        <div className="kb-card" key={col.key + ":" + group.source}>
-                          <p className="kb-card-name">{group.source}</p>
+                        <div className="kb-card" key={doc.id}>
+                          <p className="kb-card-name">{doc.file_name || "—"}</p>
                           <div className="kb-card-meta">
                             <span className="kb-card-date">{date}</span>
                           </div>
                           <div className="kb-card-history">
-                            {group.versions.map((v, i) => (
-                              <div className="kb-ver-row" key={v.id ?? i}>
-                                <span className="file-ver-num">
-                                  v{v.version ?? group.versions.length - i}
+                            <div className="kb-ver-row">
+                              <span className="file-ver-num">
+                                v{latest ?? "?"}
+                              </span>
+                              <span className="file-ver-latest">LATEST</span>
+                              {versionsCount > 1 && (
+                                <span className="file-ver-num" style={{ marginLeft: "auto", opacity: 0.6 }}>
+                                  {versionsCount} versões
                                 </span>
-                                {i === 0 && (
-                                  <span className="file-ver-latest">LATEST</span>
-                                )}
-                              </div>
-                            ))}
+                              )}
+                            </div>
                           </div>
                         </div>
                       );

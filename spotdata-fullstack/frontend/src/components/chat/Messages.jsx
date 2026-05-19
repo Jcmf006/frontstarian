@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { MessageBubble } from "./MessageBubble.jsx";
+import { MessageCitations } from "./MessageCitations.jsx";
 
 export function Messages({ messages }) {
   const bottomRef = useRef(null);
@@ -15,7 +16,10 @@ export function Messages({ messages }) {
           <div className={`msg-avatar ${msg.role === "user" ? "uav" : "ai"}`}>
             {msg.role === "user" ? "RF" : "SD"}
           </div>
-          <MessageBubble content={msg.content} />
+          <div className="msg-body">
+            <MessageBubble content={msg.content} />
+            {msg.role === "ai" && <MessageCitations citations={msg.citations} />}
+          </div>
         </div>
       ))}
       <div ref={bottomRef} />

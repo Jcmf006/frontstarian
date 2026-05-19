@@ -1,5 +1,15 @@
 import { useRef, useState } from "react";
-import { uploadFile } from "../../api.js";
+import { documentsService } from "../../services";
+import { extractErrorMessage } from "../../helpers/errors.js";
+
+const ALLOWED_EXTENSIONS = [".pdf", ".png", ".jpg", ".jpeg", ".txt", ".md", ".doc", ".docx"];
+const ACCEPT_ATTR = ALLOWED_EXTENSIONS.join(",");
+const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
+
+function getExtension(fileName) {
+  if (!fileName || !fileName.includes(".")) return "";
+  return "." + fileName.split(".").pop().toLowerCase();
+}
 
 export function UploadSection({ onResult, toast }) {
   const [file, setFile] = useState(null);
@@ -10,6 +20,18 @@ export function UploadSection({ onResult, toast }) {
 
   const handleFile = (f) => {
     if (!f) return;
+    const ext = getExtension(f.name);
+    if (!ALLOWED_EXTENSIONS.includes(ext)) {
+      toast(
+        `Extensão "${ext || "?"}" não suportada. Aceitos: ${ALLOWED_EXTENSIONS.join(", ")}`,
+        "error",
+      );
+      return;
+    }
+    if (f.size > MAX_UPLOAD_BYTES) {
+      toast(`Arquivo excede o limite de ${MAX_UPLOAD_BYTES / (1024 * 1024)}MB.`, "error");
+      return;
+    }
     setFile(f);
     if (!sourceName) setSourceName(f.name);
   };
@@ -24,14 +46,18 @@ export function UploadSection({ onResult, toast }) {
     if (!file) { toast("Selecione um arquivo", "error"); return; }
     setLoading(true);
     try {
-      const res = await uploadFile(file, sourceName || file.name);
+      const res = await documentsService.upload(file, sourceName || file.name);
+      const docId = res.document_id ?? res.id ?? res.version?.id;
+      const versionNum = res.version?.version_number;
+      const versionInfo = versionNum ? ` · versão <strong>v${versionNum}</strong>` : "";
+      const idTag = docId ? `ID: <strong>${String(docId).slice(0, 8)}…</strong>` : "fonte registrada";
       onResult(
-        `Arquivo <strong>${file.name}</strong> indexado com sucesso!\n\nID: <strong>${res.id.slice(0, 8)}…</strong> · fonte registrada. Quer fazer uma busca agora?`
+        `Arquivo <strong>${file.name}</strong> indexado com sucesso!\n\n${idTag}${versionInfo}. Quer fazer uma busca agora?`
       );
       setFile(null);
       setSourceName("");
     } catch (e) {
-      toast(e.message, "error");
+      toast(extractErrorMessage(e), "error");
     } finally {
       setLoading(false);
     }
@@ -49,7 +75,7 @@ export function UploadSection({ onResult, toast }) {
         <input
           ref={inputRef}
           type="file"
-          accept=".pdf,.png,.jpg,.jpeg,.bmp,.tiff,.txt"
+          accept={ACCEPT_ATTR}
           style={{ display: "none" }}
           onChange={(e) => handleFile(e.target.files[0])}
         />
@@ -62,7 +88,7 @@ export function UploadSection({ onResult, toast }) {
         ) : (
           <div className="dropzone-placeholder">
             <span className="dropzone-hint">arraste ou clique para selecionar</span>
-            <span className="dropzone-types">PDF · PNG · JPG · TXT</span>
+            <span className="dropzone-types">PDF · DOC · DOCX · PNG · JPG · TXT · MD</span>
           </div>
         )}
       </div>
