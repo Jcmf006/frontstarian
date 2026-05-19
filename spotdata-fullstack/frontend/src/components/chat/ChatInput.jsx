@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { useEditor, useEditorState, EditorContent } from "@tiptap/react";
 import { TIPTAP_EXTENSIONS, STRUCTURAL_NODES } from "../../lib/tiptap.js";
 
-export function ChatInput({ onSend, onAttach }) {
+export function ChatInput({ onSend }) {
   const editorRef = useRef(null);
   const onSendRef = useRef(onSend);
 
@@ -63,9 +63,6 @@ export function ChatInput({ onSend, onAttach }) {
           <EditorContent editor={editor} />
         </div>
         <div className="input-actions">
-          <button className="attach-btn" aria-label="Anexar" onClick={onAttach}>
-            📎
-          </button>
           <button
             className="send-btn"
             onClick={handleSendClick}

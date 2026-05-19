@@ -20,10 +20,6 @@ export function Topbar({ title, apiStatus, onToggleSidebar }) {
           API {apiStatus}
         </span>
       </div>
-      <div className="topbar-actions">
-        <button className="icon-btn" aria-label="Compartilhar">⬆</button>
-        <button className="icon-btn" aria-label="Mais opções">•••</button>
-      </div>
     </div>
   );
 }

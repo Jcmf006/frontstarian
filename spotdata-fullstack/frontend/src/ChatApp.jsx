@@ -155,10 +155,7 @@ export function ChatApp() {
           </div>
         )}
 
-        <ChatInput
-          onSend={(html) => sendText(html)}
-          onAttach={() => onSuggestion("upload")}
-        />
+        <ChatInput onSend={(html) => sendText(html)} />
 
         {filesOpen && (
           <div className="files-modal-backdrop" onClick={() => setFilesOpen(false)}>
