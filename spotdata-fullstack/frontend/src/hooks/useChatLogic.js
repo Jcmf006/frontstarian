@@ -1,6 +1,5 @@
 import { useCallback, useRef, useState } from "react";
 import { chatsService } from "../services";
-import { INITIAL_MESSAGE } from "../constants/chat.js";
 import { extractErrorMessage } from "../helpers/errors.js";
 
 const SECTION_PATTERNS = [
@@ -38,7 +37,7 @@ function mapBackendMessages(messages) {
 }
 
 export function useChatLogic({ onChatCreated, toast } = {}) {
-  const [messages, setMessages] = useState([INITIAL_MESSAGE]);
+  const [messages, setMessages] = useState([]);
   const [typing, setTyping]     = useState(false);
   const [mode, setMode]         = useState(null);
   const [chatId, setChatId]     = useState(null);
@@ -119,15 +118,14 @@ export function useChatLogic({ onChatCreated, toast } = {}) {
   }, [addMsg]);
 
   const selectChat = useCallback((detail) => {
-    const backendMessages = mapBackendMessages(detail?.messages);
-    setMessages(backendMessages.length ? backendMessages : [INITIAL_MESSAGE]);
+    setMessages(mapBackendMessages(detail?.messages));
     setChatId(detail?.id ?? null);
     chatIdRef.current = detail?.id ?? null;
     setMode(null);
   }, []);
 
   const resetChat = useCallback(() => {
-    setMessages([INITIAL_MESSAGE]);
+    setMessages([]);
     setChatId(null);
     chatIdRef.current = null;
     setMode(null);

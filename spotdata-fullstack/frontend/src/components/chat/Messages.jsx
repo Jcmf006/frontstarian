@@ -9,6 +9,17 @@ export function Messages({ messages }) {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
+  if (messages.length === 0) {
+    return (
+      <div className="messages messages-empty">
+        <div className="chat-welcome">
+          <h2 className="chat-welcome-title">Olá, eu sou o SpotData</h2>
+          <p className="chat-welcome-subtitle">Como posso ajudar você hoje?</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="messages">
       {messages.map((msg) => (

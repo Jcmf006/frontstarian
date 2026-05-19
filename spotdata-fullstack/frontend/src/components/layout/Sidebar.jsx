@@ -34,15 +34,21 @@ export function Sidebar({
 
         <div className="sidebar-section">Conversas</div>
 
-        {chats.map((chat) => (
-          <div
-            key={chat.id}
-            className={`chat-item ${activeChat === chat.id ? "active" : ""}`}
-            onClick={() => { onSelectChat(chat); onClose(); }}
-          >
-            {chat.title}
-          </div>
-        ))}
+        <div className="chat-list">
+          {chats.length === 0 ? (
+            <div className="chat-list-empty">Nenhuma conversa ainda</div>
+          ) : (
+            chats.map((chat) => (
+              <div
+                key={chat.id}
+                className={`chat-item ${activeChat === chat.id ? "active" : ""}`}
+                onClick={() => { onSelectChat(chat); onClose(); }}
+              >
+                {chat.title}
+              </div>
+            ))
+          )}
+        </div>
 
         <div className="sidebar-footer">
           <div className="user-row">
