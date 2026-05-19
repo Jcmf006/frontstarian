@@ -1,5 +1,12 @@
 import { useState } from "react";
-import { listDocuments } from "../../api.js";
+import { documentsService } from "../../services";
+import { extractErrorMessage } from "../../helpers/errors.js";
+
+const CATEGORY_BADGE = {
+  documents: { cls: "b-purple", label: "DOC" },
+  images:    { cls: "b-amber",  label: "IMG" },
+  text:      { cls: "b-teal",   label: "TXT" },
+};
 
 export function ListSection({ onResult, toast }) {
   const [filter, setFilter] = useState("");
@@ -8,30 +15,32 @@ export function ListSection({ onResult, toast }) {
   const submit = async () => {
     setLoading(true);
     try {
-      const res = await listDocuments(filter.trim() || null);
-      const docs = res.documents ?? res.results ?? [];
+      const filterValue = filter.trim().toLowerCase();
+      const categoryParam = ["documents", "images", "text"].includes(filterValue) ? filterValue : null;
+      const res = await documentsService.list({ category: categoryParam });
+      let docs = res.items ?? res.documents ?? res.results ?? [];
+
+      if (filterValue && !categoryParam) {
+        docs = docs.filter((d) => d.file_name?.toLowerCase().includes(filterValue));
+      }
 
       if (!docs.length) {
         onResult("Nenhum documento indexado encontrado.");
         return;
       }
 
-      const rows = docs.map((d, i) => {
-        const typeClass =
-          d.content_type?.toLowerCase() === "pdf"  ? "b-purple" :
-          d.content_type?.toLowerCase() === "foto" ? "b-amber"  : "b-teal";
-        const typeLabel =
-          { pdf: "PDF", foto: "IMG", texto: "TXT" }[d.content_type?.toLowerCase()] || "?";
-        const date = d.created_at
-          ? new Date(d.created_at).toLocaleDateString("pt-BR")
+      const rows = docs.map((d) => {
+        const badge = CATEGORY_BADGE[d.category?.toLowerCase()] ?? { cls: "b-teal", label: "?" };
+        const date = d.uploaded_at
+          ? new Date(d.uploaded_at).toLocaleDateString("pt-BR")
           : "—";
-        const version = d.version ?? (i + 1);
+        const version = d.latest_version ?? "—";
 
         return `
           <div class="result-card">
             <div class="rc-header">
-              <span class="badge ${typeClass}">${typeLabel}</span>
-              <span class="rc-source">${d.source_name || "—"}</span>
+              <span class="badge ${badge.cls}">${badge.label}</span>
+              <span class="rc-source">${d.file_name || "—"}</span>
               <span class="rc-dist" style="margin-left:auto">v${version}</span>
               <span class="rc-dist">${date}</span>
             </div>
@@ -46,7 +55,7 @@ export function ListSection({ onResult, toast }) {
         `<div class="results-list">${rows}</div>`
       );
     } catch (e) {
-      toast(e.message, "error");
+      toast(extractErrorMessage(e), "error");
     } finally {
       setLoading(false);
     }
@@ -56,7 +65,7 @@ export function ListSection({ onResult, toast }) {
     <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
       <input
         className="input"
-        placeholder="filtrar por fonte (opcional)…"
+        placeholder="filtrar (documents/images/text ou parte do nome)…"
         value={filter}
         onChange={(e) => setFilter(e.target.value)}
         onKeyDown={(e) => e.key === "Enter" && submit()}

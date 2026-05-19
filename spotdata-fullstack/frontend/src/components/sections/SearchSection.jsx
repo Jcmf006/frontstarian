@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { searchDocuments } from "../../api.js";
+import { documentsService } from "../../services";
+import { extractErrorMessage } from "../../helpers/errors.js";
 
 export function SearchSection({ onResult, toast }) {
   const [query, setQuery] = useState("");
@@ -10,32 +11,35 @@ export function SearchSection({ onResult, toast }) {
     if (!query.trim()) { toast("Query vazia", "error"); return; }
     setLoading(true);
     try {
-      const res = await searchDocuments(query.trim(), nResults);
-      if (!res.results.length) {
+      const res = await documentsService.search(query.trim(), nResults);
+      const results = res.results ?? [];
+      if (!results.length) {
         onResult(`Nenhum resultado encontrado para <strong>"${query}"</strong>. Tente outros termos.`);
         return;
       }
-      const cards = res.results.map((r) => {
+      const cards = results.map((r) => {
+        const ct = r.content_type?.toLowerCase();
         const typeClass =
-          r.content_type?.toLowerCase() === "pdf"  ? "b-purple" :
-          r.content_type?.toLowerCase() === "foto" ? "b-amber"  : "b-teal";
+          ct === "pdf"  ? "b-purple" :
+          ct === "foto" ? "b-amber"  : "b-teal";
         const typeLabel =
-          { pdf: "PDF", foto: "IMG", texto: "TXT" }[r.content_type?.toLowerCase()] || "?";
+          { pdf: "PDF", foto: "IMG", texto: "TXT", doc: "DOC" }[ct] || "?";
+        const dist = typeof r.distance === "number" ? r.distance.toFixed(4) : "—";
         return `<div class="result-card">
           <div class="rc-header">
             <span class="badge ${typeClass}">${typeLabel}</span>
-            <span class="rc-source">${r.source_name || "—"}</span>
-            <span class="rc-dist">dist ${r.distance?.toFixed(4)}</span>
+            <span class="rc-source">${r.file_name || "—"}</span>
+            <span class="rc-dist">dist ${dist}</span>
           </div>
-          <div class="rc-excerpt">${r.document}</div>
+          <div class="rc-excerpt">${r.snippet ?? ""}</div>
         </div>`;
       }).join("");
       onResult(
-        `Encontrei <strong>${res.results.length} resultado${res.results.length !== 1 ? "s" : ""}</strong> para <strong>"${query}"</strong>:\n<div class="results-list">${cards}</div>`
+        `Encontrei <strong>${results.length} resultado${results.length !== 1 ? "s" : ""}</strong> para <strong>"${query}"</strong>:\n<div class="results-list">${cards}</div>`
       );
       setQuery("");
     } catch (e) {
-      toast(e.message, "error");
+      toast(extractErrorMessage(e), "error");
     } finally {
       setLoading(false);
     }

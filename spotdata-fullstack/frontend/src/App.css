@@ -1646,3 +1646,88 @@ input {
   border-radius: 0;
   font-size: 1em;
 }
+
+.msg-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 72%;
+  min-width: 0;
+}
+
+.msg-body .bubble {
+  max-width: 100%;
+}
+
+.msg.user .msg-body {
+  align-items: flex-end;
+}
+
+.msg-citations {
+  width: 100%;
+  font-size: 12px;
+}
+
+.msg-citations-title {
+  font-size: 10px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+
+.msg-citations-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.msg-citation {
+  background: var(--surface);
+  border: 0.5px solid var(--border2);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+.msg-citation-header {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.msg-citation-name {
+  color: var(--accent);
+  text-decoration: none;
+  font-weight: 500;
+  font-size: 12px;
+}
+
+.msg-citation-name:hover {
+  text-decoration: underline;
+}
+
+.msg-citation-version {
+  font-size: 10px;
+  color: var(--muted);
+  padding: 1px 5px;
+  border: 0.5px solid var(--border2);
+  border-radius: 4px;
+}
+
+.msg-citation-score {
+  margin-left: auto;
+  font-size: 10px;
+  color: var(--accent2);
+}
+
+.msg-citation-excerpt {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+

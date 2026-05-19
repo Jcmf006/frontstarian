@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
-import { healthCheck } from "./api.js";
-import { INITIAL_CHATS } from "./constants/chat.js";
+import { useCallback, useEffect, useState } from "react";
+import { api, chatsService } from "./services";
 import { useToast } from "./hooks/useToast.js";
 import { useChatLogic } from "./hooks/useChatLogic.js";
+import { extractErrorMessage } from "./helpers/errors.js";
 import { Sidebar } from "./components/layout/Sidebar.jsx";
 import { Topbar } from "./components/layout/Topbar.jsx";
 import { Messages } from "./components/chat/Messages.jsx";
@@ -23,33 +23,84 @@ const SECTIONS = {
   list:   ListSection,
 };
 
+const NEW_CHAT_TITLE = "Nova conversa";
+
 export default function App() {
   const { toasts, toast, remove } = useToast();
-  const [chats, setChats]             = useState(INITIAL_CHATS);
-  const [activeChat, setActiveChat]   = useState(1);
-  const [chatTitle, setChatTitle]     = useState("Busca relatório Q1");
-  const [apiStatus, setApiStatus]     = useState("checking");
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [filesOpen, setFilesOpen]     = useState(false);
+  const [chats, setChats]                 = useState([]);
+  const [activeChatId, setActiveChatId]   = useState(null);
+  const [chatTitle, setChatTitle]         = useState(NEW_CHAT_TITLE);
+  const [apiStatus, setApiStatus]         = useState("checking");
+  const [sidebarOpen, setSidebarOpen]     = useState(false);
+  const [filesOpen, setFilesOpen]         = useState(false);
+  const [loadingChat, setLoadingChat]     = useState(false);
 
-  const { messages, typing, mode, sendText, onSuggestion, onResult } = useChatLogic();
+  const refreshChats = useCallback(async () => {
+    try {
+      const list = await chatsService.list();
+      setChats(Array.isArray(list) ? list : []);
+    } catch (err) {
+      const status = err?.response?.status;
+      // silencia 401 (sem login) e erros de conexão (badge "API offline" já comunica)
+      if (status && status !== 401) {
+        toast(extractErrorMessage(err, "Não foi possível carregar as conversas."), "error");
+      }
+    }
+  }, [toast]);
+
+  const handleChatCreated = useCallback(async (newChatId) => {
+    setActiveChatId(newChatId);
+    try {
+      const list = await chatsService.list();
+      const items = Array.isArray(list) ? list : [];
+      setChats(items);
+      const created = items.find((c) => c.id === newChatId);
+      if (created?.title) setChatTitle(created.title);
+    } catch {
+      // silencioso: já temos o chatId, a próxima refresh pega o título
+    }
+  }, []);
+
+  const { messages, typing, mode, sendText, onSuggestion, onResult, selectChat, resetChat } =
+    useChatLogic({ onChatCreated: handleChatCreated, toast });
 
   useEffect(() => {
-    healthCheck()
-      .then(() => setApiStatus("online"))
+    api.get("/health")
+      .then((r) => setApiStatus(r.data?.status === "ok" ? "online" : "offline"))
       .catch(() => setApiStatus("offline"));
   }, []);
 
+  useEffect(() => {
+    refreshChats();
+  }, [refreshChats]);
+
+  useEffect(() => {
+    const handler = () => toast("Sua sessão expirou. Faça login novamente.", "error");
+    window.addEventListener("spotdata:unauthorized", handler);
+    return () => window.removeEventListener("spotdata:unauthorized", handler);
+  }, [toast]);
+
   const handleNewChat = () => {
-    const id = Date.now();
-    setChats((p) => [{ id, title: "Nova conversa" }, ...p]);
-    setActiveChat(id);
-    setChatTitle("Nova conversa");
+    resetChat();
+    setActiveChatId(null);
+    setChatTitle(NEW_CHAT_TITLE);
+    setSidebarOpen(false);
   };
 
-  const handleSelectChat = (chat) => {
-    setActiveChat(chat.id);
-    setChatTitle(chat.title);
+  const handleSelectChat = async (chat) => {
+    setSidebarOpen(false);
+    if (chat.id === activeChatId) return;
+    setLoadingChat(true);
+    setActiveChatId(chat.id);
+    setChatTitle(chat.title || NEW_CHAT_TITLE);
+    try {
+      const detail = await chatsService.get(chat.id);
+      selectChat(detail);
+    } catch (err) {
+      toast(extractErrorMessage(err, "Não foi possível abrir a conversa."), "error");
+    } finally {
+      setLoadingChat(false);
+    }
   };
 
   const handleFilesAction = (action) => {
@@ -65,7 +116,7 @@ export default function App() {
 
       <Sidebar
         chats={chats}
-        activeChat={activeChat}
+        activeChat={activeChatId}
         onSelectChat={handleSelectChat}
         onNewChat={handleNewChat}
         user={{ name: "Rafael", initials: "RF" }}
@@ -84,7 +135,7 @@ export default function App() {
 
         <Messages messages={messages} />
 
-        {typing && <TypingIndicator />}
+        {(typing || loadingChat) && <TypingIndicator />}
 
         {ActiveSection && (
           <div style={{ padding: "0 24px 12px" }}>

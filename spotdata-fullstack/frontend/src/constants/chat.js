@@ -1,9 +1,3 @@
-export const INITIAL_CHATS = [
-  { id: 1, title: "Busca relatório Q1" },
-  { id: 2, title: "Upload manual produto" },
-  { id: 3, title: "Indexar dados de vendas" },
-];
-
 export const INITIAL_MESSAGE = {
   id: 0,
   role: "ai",

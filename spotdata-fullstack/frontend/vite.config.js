@@ -6,4 +6,33 @@ export default defineConfig({
   server: {
     port: 5173,
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes("node_modules")) return;
+          if (
+            id.includes("@tiptap") ||
+            id.includes("prosemirror") ||
+            id.includes("linkifyjs") ||
+            id.includes("w3c-keyname") ||
+            id.includes("orderedmap") ||
+            id.includes("rope-sequence")
+          ) {
+            return "tiptap";
+          }
+          if (
+            id.includes("/react/") ||
+            id.includes("/react-dom/") ||
+            id.includes("/scheduler/")
+          ) {
+            return "react";
+          }
+          if (id.includes("/axios/")) {
+            return "axios";
+          }
+        },
+      },
+    },
+  },
 });
