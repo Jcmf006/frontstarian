@@ -4,6 +4,7 @@ export function Sidebar({
   onSelectChat,
   onNewChat,
   user,
+  onLogout,
   isOpen,
   onClose,
   filesOpen,
@@ -54,7 +55,17 @@ export function Sidebar({
           <div className="user-row">
             <div className="avatar">{user.initials}</div>
             <span className="user-name">{user.name}</span>
-            <div className="status-online" />
+            {onLogout && (
+              <button
+                type="button"
+                className="logout-btn"
+                onClick={onLogout}
+                aria-label="Sair"
+                title="Sair"
+              >
+                ⎋
+              </button>
+            )}
           </div>
         </div>
       </div>
