@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { documentsService } from "../../services";
 import { extractErrorMessage } from "../../helpers/errors.js";
+import { PageLoader } from "../feedback/PageLoader.jsx";
+import { DocumentDetailModal } from "./DocumentDetailModal.jsx";
 
 const KANBAN_COLUMNS = [
   { key: "documents", label: "Documentos", color: "#9D6EFF" },
@@ -28,10 +30,11 @@ function groupDocsForKanban(docs) {
   }));
 }
 
-export function FilesScreen({ onSuggestion, toast }) {
-  const [docs, setDocs]       = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [loaded, setLoaded]   = useState(false);
+export function FilesScreen({ onAction, toast }) {
+  const [docs, setDocs]               = useState([]);
+  const [loading, setLoading]         = useState(false);
+  const [loaded, setLoaded]           = useState(false);
+  const [selectedDoc, setSelectedDoc] = useState(null);
 
   const load = async () => {
     setLoading(true);
@@ -63,28 +66,21 @@ export function FilesScreen({ onSuggestion, toast }) {
         >
           {loading ? <span className="spinner" /> : "↻"}
         </button>
-        <button className="files-action-btn" onClick={() => onSuggestion("search")}>
-          <span>🔍</span>
-          <span>Buscar documento</span>
-        </button>
-        <button className="files-action-btn" onClick={() => onSuggestion("upload")}>
+        <button className="files-action-btn" onClick={() => onAction?.("upload")}>
           <span>📤</span>
           <span>Enviar arquivo</span>
-        </button>
-        <button className="files-action-btn" onClick={() => onSuggestion("text")}>
-          <span>✏️</span>
-          <span>Indexar texto</span>
         </button>
       </div>
 
       <div className="files-list">
-        {loaded && total === 0 ? (
+        {!loaded && loading ? (
+          <PageLoader label="Carregando arquivos…" />
+        ) : loaded && total === 0 ? (
           <div className="files-empty">
             <div className="files-empty-icon">📂</div>
             <div className="files-empty-title">Nenhum arquivo indexado</div>
             <div className="files-empty-hint">
-              Envie um documento usando <strong>Enviar arquivo</strong> ou
-              <strong> Indexar texto</strong> para começar.
+              Use <strong>Enviar arquivo</strong> para começar.
             </div>
           </div>
         ) : (
@@ -113,7 +109,12 @@ export function FilesScreen({ onSuggestion, toast }) {
                       const versionsCount = doc.versions_count ?? 0;
                       const latest = doc.latest_version;
                       return (
-                        <div className="kb-card" key={doc.id}>
+                        <button
+                          type="button"
+                          className="kb-card"
+                          key={doc.id}
+                          onClick={() => setSelectedDoc(doc)}
+                        >
                           <p className="kb-card-name">{doc.file_name || "—"}</p>
                           <div className="kb-card-meta">
                             <span className="kb-card-date">{date}</span>
@@ -131,7 +132,7 @@ export function FilesScreen({ onSuggestion, toast }) {
                               )}
                             </div>
                           </div>
-                        </div>
+                        </button>
                       );
                     })
                   )}
@@ -141,6 +142,14 @@ export function FilesScreen({ onSuggestion, toast }) {
           </div>
         )}
       </div>
+
+      {selectedDoc && (
+        <DocumentDetailModal
+          doc={selectedDoc}
+          onClose={() => setSelectedDoc(null)}
+          toast={toast}
+        />
+      )}
     </>
   );
 }

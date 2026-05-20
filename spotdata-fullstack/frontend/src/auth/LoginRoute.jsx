@@ -3,6 +3,8 @@ import { AuthScreen } from "./AuthScreen.jsx";
 import { useAuth } from "./AuthContext.jsx";
 import { useToast } from "../hooks/useToast.js";
 import { Toast } from "../components/toast/Toast.jsx";
+import { PageLoader } from "../components/feedback/PageLoader.jsx";
+import { GlobalLoadingBar } from "../components/feedback/GlobalLoadingBar.jsx";
 
 export function LoginRoute() {
   const { user, loading, login }  = useAuth();
@@ -10,7 +12,13 @@ export function LoginRoute() {
   const navigate                  = useNavigate();
   const location                  = useLocation();
 
-  if (loading) return <div className="auth-loading">Carregando…</div>;
+  if (loading) {
+    return (
+      <div className="auth-loading">
+        <PageLoader label="Carregando…" />
+      </div>
+    );
+  }
   if (user) {
     const redirectTo = location.state?.from?.pathname || "/";
     return <Navigate to={redirectTo} replace />;
@@ -23,6 +31,7 @@ export function LoginRoute() {
 
   return (
     <>
+      <GlobalLoadingBar />
       <Toast toasts={toasts} remove={remove} />
       <AuthScreen
         mode="login"

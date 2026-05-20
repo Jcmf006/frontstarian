@@ -1,3 +1,5 @@
+import { NavLink } from "react-router-dom";
+
 export function Sidebar({
   chats,
   activeChat,
@@ -7,8 +9,6 @@ export function Sidebar({
   onLogout,
   isOpen,
   onClose,
-  filesOpen,
-  onToggleFiles,
 }) {
   return (
     <>
@@ -23,14 +23,16 @@ export function Sidebar({
           <button className="new-chat-btn" onClick={onNewChat}>
             Nova conversa
           </button>
-          <button
-            className={`files-sidebar-btn ${filesOpen ? "files-sidebar-btn--active" : ""}`}
-            onClick={onToggleFiles}
-            aria-label="Arquivos indexados"
+          <NavLink
+            to="/files"
+            className={({ isActive }) =>
+              `files-sidebar-btn ${isActive ? "files-sidebar-btn--active" : ""}`
+            }
+            onClick={onClose}
           >
             <span>☁</span>
             <span>Arquivos indexados</span>
-          </button>
+          </NavLink>
         </div>
 
         <div className="sidebar-section">Conversas</div>
