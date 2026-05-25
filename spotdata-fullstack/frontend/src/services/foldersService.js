@@ -1,10 +1,27 @@
 import api from "./api.js";
 
+function flattenTree(nodes, parentId = null, out = []) {
+  if (!Array.isArray(nodes)) return out;
+  for (const node of nodes) {
+    out.push({
+      id:         node.id,
+      name:       node.name,
+      parent_id:  node.parent_id ?? parentId,
+      owner_id:   node.owner_id ?? null,
+      created_at: node.created_at ?? null,
+    });
+    if (Array.isArray(node.children) && node.children.length) {
+      flattenTree(node.children, node.id, out);
+    }
+  }
+  return out;
+}
+
 export const foldersService = {
   async list() {
     const { data } = await api.get("/chat-folders");
 
-    return data;
+    return flattenTree(data);
   },
 
   async create(payload) {
