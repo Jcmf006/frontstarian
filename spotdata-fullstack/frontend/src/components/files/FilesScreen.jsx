@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { documentsService } from "../../services";
 import { extractErrorMessage } from "../../helpers/errors.js";
 import { PageLoader } from "../feedback/PageLoader.jsx";
@@ -35,6 +36,10 @@ export function FilesScreen({ onAction, toast }) {
   const [loading, setLoading]         = useState(false);
   const [loaded, setLoaded]           = useState(false);
   const [selectedDoc, setSelectedDoc] = useState(null);
+  const [focusedDocId, setFocusedDocId] = useState(null);
+  const cardRefs                      = useRef({});
+  const [params, setParams]           = useSearchParams();
+  const requestedDocId                = params.get("doc");
 
   const load = async () => {
     setLoading(true);
@@ -50,6 +55,28 @@ export function FilesScreen({ onAction, toast }) {
   };
 
   useEffect(() => { load(); }, []);
+
+  useEffect(() => {
+    if (!requestedDocId || !loaded) return;
+    const doc = docs.find((d) => String(d.id) === String(requestedDocId));
+    if (!doc) {
+      toast("Documento não encontrado na listagem.", "error");
+      const next = new URLSearchParams(params);
+      next.delete("doc");
+      setParams(next, { replace: true });
+      return;
+    }
+    setFocusedDocId(doc.id);
+    setSelectedDoc(doc);
+    requestAnimationFrame(() => {
+      cardRefs.current[doc.id]?.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+    const t = setTimeout(() => setFocusedDocId(null), 2400);
+    const next = new URLSearchParams(params);
+    next.delete("doc");
+    setParams(next, { replace: true });
+    return () => clearTimeout(t);
+  }, [requestedDocId, loaded]);
 
   const columns = groupDocsForKanban(docs);
   const total = docs.length;
@@ -111,8 +138,12 @@ export function FilesScreen({ onAction, toast }) {
                       return (
                         <button
                           type="button"
-                          className="kb-card"
+                          className={`kb-card ${focusedDocId === doc.id ? "kb-card--focused" : ""}`}
                           key={doc.id}
+                          ref={(el) => {
+                            if (el) cardRefs.current[doc.id] = el;
+                            else delete cardRefs.current[doc.id];
+                          }}
                           onClick={() => setSelectedDoc(doc)}
                         >
                           <p className="kb-card-name">{doc.file_name || "—"}</p>
@@ -147,6 +178,10 @@ export function FilesScreen({ onAction, toast }) {
         <DocumentDetailModal
           doc={selectedDoc}
           onClose={() => setSelectedDoc(null)}
+          onDeleted={(deletedId) => {
+            setDocs((prev) => prev.filter((d) => d.id !== deletedId));
+            setSelectedDoc(null);
+          }}
           toast={toast}
         />
       )}

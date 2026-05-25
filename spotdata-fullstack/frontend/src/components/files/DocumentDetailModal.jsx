@@ -1,42 +1,9 @@
 import { useEffect, useState } from "react";
 import { documentsService } from "../../services";
 import { extractErrorMessage } from "../../helpers/errors.js";
-
-function formatBytes(bytes) {
-  if (!bytes && bytes !== 0) return "—";
-  const units = ["B", "KB", "MB", "GB"];
-  let v = bytes;
-  let i = 0;
-  while (v >= 1024 && i < units.length - 1) {
-    v /= 1024;
-    i++;
-  }
-  return `${v.toFixed(v >= 10 || i === 0 ? 0 : 1)} ${units[i]}`;
-}
-
-function formatDateTime(value) {
-  if (!value) return "—";
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleString("pt-BR", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
-
-function triggerBrowserDownload(blob, filename) {
-  const url = URL.createObjectURL(blob);
-  const a   = document.createElement("a");
-  a.href     = url;
-  a.download = filename || "arquivo";
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
-}
+import { formatBytes, formatDateTime } from "../../helpers/format.js";
+import { triggerBrowserDownload } from "../../helpers/download.js";
+import { useConfirm } from "../feedback/ConfirmDialog.jsx";
 
 function mergeDefined(base, extra) {
   const out = { ...base };
@@ -50,10 +17,12 @@ function mergeDefined(base, extra) {
   return out;
 }
 
-export function DocumentDetailModal({ doc, onClose, toast }) {
+export function DocumentDetailModal({ doc, onClose, onDeleted, toast }) {
   const [extra, setExtra]                   = useState(null);
   const [loading, setLoading]               = useState(true);
   const [downloadingVer, setDownloadingVer] = useState(null);
+  const [deleting, setDeleting]             = useState(false);
+  const confirm                             = useConfirm();
 
   useEffect(() => {
     if (!doc?.id) return;
@@ -68,12 +37,19 @@ export function DocumentDetailModal({ doc, onClose, toast }) {
 
   const detail = mergeDefined(doc || {}, extra);
 
+  function buildDownloadName(versionNumber) {
+    const base = detail.file_name || `documento-${detail.id}`;
+    if (!versionNumber) return base;
+    const dot = base.lastIndexOf(".");
+    if (dot <= 0) return `${base} (v${versionNumber})`;
+    return `${base.slice(0, dot)} (v${versionNumber})${base.slice(dot)}`;
+  }
+
   async function handleDownload(versionNumber) {
     try {
       setDownloadingVer(versionNumber ?? "latest");
-      const blob     = await documentsService.download(detail.id, versionNumber);
-      const filename = detail.file_name || `documento-${detail.id}`;
-      triggerBrowserDownload(blob, filename);
+      const blob = await documentsService.download(detail.id, versionNumber);
+      triggerBrowserDownload(blob, buildDownloadName(versionNumber));
     } catch (err) {
       toast?.(extractErrorMessage(err, "Não foi possível baixar o arquivo."), "error");
     } finally {
@@ -81,10 +57,47 @@ export function DocumentDetailModal({ doc, onClose, toast }) {
     }
   }
 
-  const versions = Array.isArray(detail?.versions) ? [...detail.versions] : [];
-  versions.sort((a, b) => (b.version_number ?? 0) - (a.version_number ?? 0));
-  const latest      = detail?.latest_version ?? versions[0]?.version_number;
-  const latestEntry = versions.find((v) => v.version_number === latest) || versions[0];
+  async function handleDelete() {
+    if (!detail?.id) return;
+    const name = detail.file_name || "este documento";
+    const ok = await confirm({
+      title:        "Excluir documento",
+      message:      `Tem certeza que deseja excluir "${name}"? Todas as versões e referências serão removidas. Esta ação não pode ser desfeita.`,
+      confirmLabel: "Excluir",
+      cancelLabel:  "Cancelar",
+      variant:      "danger",
+    });
+    if (!ok) return;
+    setDeleting(true);
+    try {
+      await documentsService.remove(detail.id);
+      toast?.(`Documento "${name}" excluído.`, "success");
+      onDeleted?.(detail.id);
+      onClose?.();
+    } catch (err) {
+      toast?.(extractErrorMessage(err, "Não foi possível excluir o documento."), "error");
+      setDeleting(false);
+    }
+  }
+
+  const rawVersions = Array.isArray(detail?.versions) ? [...detail.versions] : [];
+  rawVersions.sort((a, b) => (b.version_number ?? 0) - (a.version_number ?? 0));
+
+  const latest      = detail?.latest_version ?? rawVersions[0]?.version_number ?? null;
+  const latestEntry = rawVersions.find((v) => v.version_number === latest) || rawVersions[0];
+
+  const totalVersions = Number(
+    detail?.versions_count ?? rawVersions.length ?? (latest || 0),
+  );
+
+  const versions = rawVersions.length > 0
+    ? rawVersions
+    : Array.from({ length: Math.max(0, totalVersions) }, (_, i) => ({
+        version_number: totalVersions - i,
+        uploaded_at:    null,
+        size_bytes:     null,
+        synthetic:      true,
+      }));
 
   return (
     <div
@@ -101,7 +114,12 @@ export function DocumentDetailModal({ doc, onClose, toast }) {
               {loading ? "Carregando…" : (detail?.file_name || "Documento")}
             </h2>
           </div>
-          <button className="icon-btn" onClick={onClose} aria-label="Fechar">×</button>
+          <button className="icon-btn" onClick={onClose} aria-label="Fechar">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <line x1="6" y1="6" x2="18" y2="18" />
+              <line x1="6" y1="18" x2="18" y2="6" />
+            </svg>
+          </button>
         </header>
 
         {!detail.id ? (
@@ -160,9 +178,11 @@ export function DocumentDetailModal({ doc, onClose, toast }) {
               <pre className="doc-raw-json">{JSON.stringify(detail, null, 2)}</pre>
             </details>
 
-            {versions.length > 1 && (
+            {versions.length > 0 && (
               <section className="doc-versions">
-                <h3 className="doc-versions-title">Histórico de versões</h3>
+                <h3 className="doc-versions-title">
+                  Baixar versão específica
+                </h3>
                 <ul className="doc-versions-list">
                   {versions.map((v) => (
                     <li className="doc-version" key={v.id ?? v.version_number}>
@@ -171,9 +191,11 @@ export function DocumentDetailModal({ doc, onClose, toast }) {
                         {v.version_number === latest && (
                           <span className="file-ver-latest">LATEST</span>
                         )}
-                        <span className="doc-version-date">
-                          {formatDateTime(v.uploaded_at)}
-                        </span>
+                        {v.uploaded_at && (
+                          <span className="doc-version-date">
+                            {formatDateTime(v.uploaded_at)}
+                          </span>
+                        )}
                         {v.size_bytes != null && (
                           <span className="doc-version-size">{formatBytes(v.size_bytes)}</span>
                         )}
@@ -183,11 +205,12 @@ export function DocumentDetailModal({ doc, onClose, toast }) {
                         className="doc-version-download"
                         onClick={() => handleDownload(v.version_number)}
                         disabled={downloadingVer != null}
+                        aria-label={`Baixar v${v.version_number}`}
                       >
                         {downloadingVer === v.version_number ? (
                           <span className="spinner" />
                         ) : "⤓"}
-                        <span>Baixar</span>
+                        <span>Baixar v{v.version_number}</span>
                       </button>
                     </li>
                   ))}
@@ -198,14 +221,23 @@ export function DocumentDetailModal({ doc, onClose, toast }) {
         )}
 
         <footer className="modal-footer">
-          <button type="button" className="modal-btn modal-btn--ghost" onClick={onClose}>
+          <button
+            type="button"
+            className="modal-btn modal-btn--danger"
+            onClick={handleDelete}
+            disabled={loading || !detail?.id || deleting || downloadingVer != null}
+          >
+            {deleting ? <span className="spinner" /> : "🗑"}
+            <span>{deleting ? "Excluindo…" : "Excluir"}</span>
+          </button>
+          <button type="button" className="modal-btn modal-btn--ghost" onClick={onClose} disabled={deleting}>
             Fechar
           </button>
           <button
             type="button"
             className="modal-btn modal-btn--primary"
             onClick={() => handleDownload(null)}
-            disabled={loading || !detail || downloadingVer != null}
+            disabled={loading || !detail || downloadingVer != null || deleting}
           >
             {downloadingVer === "latest" ? <span className="spinner" /> : "⤓"}
             <span>{downloadingVer === "latest" ? "Baixando…" : "Baixar versão atual"}</span>
