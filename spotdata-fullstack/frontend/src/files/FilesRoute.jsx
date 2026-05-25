@@ -4,8 +4,8 @@ import { Topbar } from "../components/layout/Topbar.jsx";
 import { FilesScreen } from "../components/files/FilesScreen.jsx";
 
 export function FilesRoute() {
-  const navigate                                = useNavigate();
-  const { toast, apiStatus, setSidebarOpen }    = useLayout();
+  const navigate                  = useNavigate();
+  const { toast, setSidebarOpen } = useLayout();
 
   function handleAction(action) {
     if (action === "upload") navigate("/upload");
@@ -15,7 +15,6 @@ export function FilesRoute() {
     <>
       <Topbar
         title="Arquivos indexados"
-        apiStatus={apiStatus}
         onToggleSidebar={() => setSidebarOpen((p) => !p)}
       />
       <div className="page-content">
