@@ -1,10 +1,4 @@
-const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "";
-
-function absoluteUrl(url) {
-  if (!url) return null;
-  if (/^https?:\/\//i.test(url)) return url;
-  return `${API_BASE}${url.startsWith("/") ? "" : "/"}${url}`;
-}
+import { Link } from "react-router-dom";
 
 export function MessageCitations({ citations }) {
   if (!citations?.length) return null;
@@ -14,28 +8,29 @@ export function MessageCitations({ citations }) {
       <div className="msg-citations-title">Fontes</div>
       <ul className="msg-citations-list">
         {citations.map((c, idx) => {
-          const score = typeof c.confidence_score === "number"
+          const score      = typeof c.confidence_score === "number"
             ? Math.round(c.confidence_score * 100)
             : null;
-          const fileName = c.file_name || "documento";
+          const fileName   = c.file_name || "documento";
           const versionTag = c.version_number ? `v${c.version_number}` : null;
-          const downloadHref = absoluteUrl(c.download_url);
+          const pageTag    = c.page != null ? `pág. ${c.page}` : null;
+          const docId      = c.document_id;
           return (
-            <li className="msg-citation" key={`${c.document_id || idx}-${idx}`}>
+            <li className="msg-citation" key={`${docId || idx}-${idx}`}>
               <div className="msg-citation-header">
-                {downloadHref ? (
-                  <a
-                    href={downloadHref}
-                    target="_blank"
-                    rel="noreferrer"
+                {docId ? (
+                  <Link
+                    to={`/files?doc=${encodeURIComponent(docId)}`}
                     className="msg-citation-name"
+                    title="Ver na listagem de arquivos"
                   >
                     {fileName}
-                  </a>
+                  </Link>
                 ) : (
                   <span className="msg-citation-name">{fileName}</span>
                 )}
                 {versionTag && <span className="msg-citation-version">{versionTag}</span>}
+                {pageTag && <span className="msg-citation-page">{pageTag}</span>}
                 {score !== null && (
                   <span className="msg-citation-score">{score}%</span>
                 )}

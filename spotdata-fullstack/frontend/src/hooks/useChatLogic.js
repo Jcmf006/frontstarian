@@ -2,6 +2,12 @@ import { useCallback, useRef, useState } from "react";
 import { chatsService } from "../services";
 import { extractErrorMessage } from "../helpers/errors.js";
 
+const EMPTY_STATUSES = new Set(["insufficient_information", "not_found"]);
+
+function normalizeStreamContent(text) {
+  return text.replace(/\\\n/g, "\n\n").replace(/\\/g, "\n");
+}
+
 function htmlToPlain(input) {
   const isHtml = typeof input === "string" && /<[a-z][^>]*>/i.test(input);
   const plain = isHtml
@@ -18,20 +24,18 @@ function backendRoleToLocal(role) {
 function mapBackendMessages(messages) {
   if (!Array.isArray(messages)) return [];
   return messages.map((m, idx) => ({
-    id: m.id ?? `${idx}-${Date.now()}`,
-    role: backendRoleToLocal(m.role),
-    content: m.content ?? "",
+    id:        m.id ?? `${idx}-${Date.now()}`,
+    role:      backendRoleToLocal(m.role),
+    content:   m.content ?? "",
     citations: Array.isArray(m.citations) ? m.citations : [],
   }));
 }
 
 export function useChatLogic({ onChatCreated, toast } = {}) {
   const [messages, setMessages] = useState([]);
-  const [typing, setTyping]     = useState(false);
-  const [chatId, setChatId]     = useState(null);
+  const [busy, setBusy]         = useState(false);
 
   const chatIdRef = useRef(null);
-  chatIdRef.current = chatId;
 
   const addMsg = useCallback((content, role, extras = {}) => {
     setMessages((p) => [
@@ -40,54 +44,96 @@ export function useChatLogic({ onChatCreated, toast } = {}) {
     ]);
   }, []);
 
+  const updateMsg = useCallback((id, patch) => {
+    setMessages((p) => p.map((m) => (m.id === id ? { ...m, ...patch } : m)));
+  }, []);
+
+  const appendCitation = useCallback((id, citation) => {
+    if (!citation) return;
+    setMessages((p) => p.map((m) => {
+      if (m.id !== id) return m;
+      const existing = Array.isArray(m.citations) ? m.citations : [];
+      const key = (c) => `${c.document_id}::${c.page ?? ""}::${(c.excerpt || "").slice(0, 64)}`;
+      const seen = new Set(existing.map(key));
+      if (seen.has(key(citation))) return m;
+      return { ...m, citations: [...existing, citation] };
+    }));
+  }, []);
+
   const sendText = useCallback(async (input) => {
+    if (busy) return;
     const { html, plain } = htmlToPlain(input);
     if (!plain) return;
 
     addMsg(html, "user");
-    setTyping(true);
+
+    const aiId = Date.now() + Math.random() + 1;
+    setMessages((p) => [
+      ...p,
+      { id: aiId, role: "ai", content: "", citations: [], streaming: true },
+    ]);
+    setBusy(true);
+
+    let accumulated = "";
+    let streamError = null;
+
     try {
-      const res = await chatsService.sendMessage({
+      await chatsService.sendMessageStream({
         question: plain,
-        chat_id: chatIdRef.current,
+        chat_id:  chatIdRef.current,
+        onMeta: (meta) => {
+          const wasNew = !chatIdRef.current;
+          const newId  = meta?.chat_id ?? chatIdRef.current;
+          if (newId && newId !== chatIdRef.current) {
+            chatIdRef.current = newId;
+            if (wasNew && onChatCreated) onChatCreated(newId);
+          }
+        },
+        onToken: (chunk) => {
+          if (!chunk) return;
+          accumulated += chunk;
+          updateMsg(aiId, { content: normalizeStreamContent(accumulated) });
+        },
+        onCitation: (citation) => {
+          appendCitation(aiId, citation);
+        },
+        onError: (err) => {
+          streamError = err;
+          toast?.(err?.message || "Erro ao gerar resposta.", "error");
+        },
+        onDone: (done) => {
+          if (done?.status && EMPTY_STATUSES.has(done.status)) {
+            updateMsg(aiId, { content: "", streaming: false });
+            return;
+          }
+          updateMsg(aiId, { streaming: false });
+        },
       });
-      const wasNew    = !chatIdRef.current;
-      const newChatId = res.chat_id ?? chatIdRef.current;
-      if (newChatId && newChatId !== chatIdRef.current) {
-        setChatId(newChatId);
-        chatIdRef.current = newChatId;
-      }
-      const answer    = res.answer ?? "Sem resposta.";
-      const citations = Array.isArray(res.citations) ? res.citations : [];
-      addMsg(answer, "ai", { citations });
-      if (wasNew && newChatId && onChatCreated) onChatCreated(newChatId);
     } catch (err) {
-      toast?.(extractErrorMessage(err), "error");
-      addMsg(
-        "Não consegui processar sua mensagem agora. Tente novamente em instantes.",
-        "ai",
-      );
+      const msg = streamError?.message || extractErrorMessage(err);
+      toast?.(msg, "error");
+      updateMsg(aiId, {
+        content: accumulated ? normalizeStreamContent(accumulated) : "",
+        streaming: false,
+      });
     } finally {
-      setTyping(false);
+      setBusy(false);
     }
-  }, [addMsg, onChatCreated, toast]);
+  }, [addMsg, appendCitation, busy, onChatCreated, toast, updateMsg]);
 
   const selectChat = useCallback((detail) => {
     setMessages(mapBackendMessages(detail?.messages));
-    setChatId(detail?.id ?? null);
     chatIdRef.current = detail?.id ?? null;
   }, []);
 
   const resetChat = useCallback(() => {
     setMessages([]);
-    setChatId(null);
     chatIdRef.current = null;
   }, []);
 
   return {
     messages,
-    typing,
-    chatId,
+    busy,
     sendText,
     selectChat,
     resetChat,

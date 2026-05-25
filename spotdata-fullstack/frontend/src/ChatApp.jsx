@@ -6,7 +6,6 @@ import { useLayout } from "./components/layout/AppLayout.jsx";
 import { extractErrorMessage } from "./helpers/errors.js";
 import { Topbar } from "./components/layout/Topbar.jsx";
 import { Messages } from "./components/chat/Messages.jsx";
-import { TypingIndicator } from "./components/chat/TypingIndicator.jsx";
 import { ChatInput } from "./components/chat/ChatInput.jsx";
 import { PageLoader } from "./components/feedback/PageLoader.jsx";
 
@@ -15,10 +14,10 @@ const NEW_CHAT_TITLE = "Nova conversa";
 export function ChatApp() {
   const {
     toast,
-    apiStatus,
     refreshChats,
     setActiveChatId,
     setSidebarOpen,
+    userInitials,
   } = useLayout();
 
   const [params]                      = useSearchParams();
@@ -33,7 +32,7 @@ export function ChatApp() {
     await refreshChats();
   };
 
-  const { messages, typing, sendText, selectChat, resetChat } =
+  const { messages, busy, sendText, selectChat, resetChat } =
     useChatLogic({ onChatCreated: handleChatCreated, toast });
 
   useEffect(() => {
@@ -52,32 +51,29 @@ export function ChatApp() {
       })
       .catch((err) => toast(extractErrorMessage(err, "Não foi possível abrir a conversa."), "error"))
       .finally(() => setLoadingChat(false));
-  }, [chatIdParam]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [chatIdParam]);
 
   useEffect(() => {
     if (resetKey) {
       resetChat();
       setChatTitle(NEW_CHAT_TITLE);
     }
-  }, [resetKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [resetKey]);
 
   return (
     <>
       <Topbar
         title={chatTitle}
-        apiStatus={apiStatus}
         onToggleSidebar={() => setSidebarOpen((p) => !p)}
       />
 
       {loadingChat ? (
         <PageLoader label="Carregando conversa…" />
       ) : (
-        <Messages messages={messages} />
+        <Messages messages={messages} userInitials={userInitials} />
       )}
 
-      {typing && !loadingChat && <TypingIndicator />}
-
-      <ChatInput onSend={(html) => sendText(html)} />
+      <ChatInput onSend={(html) => sendText(html)} disabled={busy} />
     </>
   );
 }
