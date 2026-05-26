@@ -48,16 +48,9 @@ export function useChatLogic({ onChatCreated, toast } = {}) {
     setMessages((p) => p.map((m) => (m.id === id ? { ...m, ...patch } : m)));
   }, []);
 
-  const appendCitation = useCallback((id, citation) => {
-    if (!citation) return;
-    setMessages((p) => p.map((m) => {
-      if (m.id !== id) return m;
-      const existing = Array.isArray(m.citations) ? m.citations : [];
-      const key = (c) => `${c.document_id}::${c.page ?? ""}::${(c.excerpt || "").slice(0, 64)}`;
-      const seen = new Set(existing.map(key));
-      if (seen.has(key(citation))) return m;
-      return { ...m, citations: [...existing, citation] };
-    }));
+  const setCitations = useCallback((id, citations) => {
+    const safe = Array.isArray(citations) ? citations : [];
+    setMessages((p) => p.map((m) => (m.id === id ? { ...m, citations: safe } : m)));
   }, []);
 
   const sendText = useCallback(async (input) => {
@@ -86,7 +79,14 @@ export function useChatLogic({ onChatCreated, toast } = {}) {
           const newId  = meta?.chat_id ?? chatIdRef.current;
           if (newId && newId !== chatIdRef.current) {
             chatIdRef.current = newId;
-            if (wasNew && onChatCreated) onChatCreated(newId);
+            if (wasNew && onChatCreated) {
+              onChatCreated({
+                id:        newId,
+                title:     meta?.title,
+                folder_id: meta?.folder_id ?? null,
+                question:  plain,
+              });
+            }
           }
         },
         onToken: (chunk) => {
@@ -94,12 +94,16 @@ export function useChatLogic({ onChatCreated, toast } = {}) {
           accumulated += chunk;
           updateMsg(aiId, { content: normalizeStreamContent(accumulated) });
         },
-        onCitation: (citation) => {
-          appendCitation(aiId, citation);
+        onCitations: (citations) => {
+          setCitations(aiId, citations);
         },
         onError: (err) => {
           streamError = err;
           toast?.(err?.message || "Erro ao gerar resposta.", "error");
+          updateMsg(aiId, {
+            content: accumulated ? normalizeStreamContent(accumulated) : "",
+            streaming: false,
+          });
         },
         onDone: (done) => {
           if (done?.status && EMPTY_STATUSES.has(done.status)) {
@@ -119,7 +123,7 @@ export function useChatLogic({ onChatCreated, toast } = {}) {
     } finally {
       setBusy(false);
     }
-  }, [addMsg, appendCitation, busy, onChatCreated, toast, updateMsg]);
+  }, [addMsg, busy, onChatCreated, setCitations, toast, updateMsg]);
 
   const selectChat = useCallback((detail) => {
     setMessages(mapBackendMessages(detail?.messages));

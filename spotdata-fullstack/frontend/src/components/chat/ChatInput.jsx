@@ -78,9 +78,10 @@ export function ChatInput({ onSend, disabled = false }) {
             className="send-btn"
             onClick={handleSendClick}
             disabled={isEmpty || disabled}
-            aria-label="Enviar"
+            aria-label={disabled ? "Enviando…" : "Enviar"}
+            aria-busy={disabled || undefined}
           >
-            ↑
+            {disabled ? <span className="spinner" aria-hidden="true" /> : "↑"}
           </button>
         </div>
       </div>

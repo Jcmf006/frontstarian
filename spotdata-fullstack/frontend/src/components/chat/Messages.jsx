@@ -38,6 +38,7 @@ function isStreaming(messages) {
 
 export function Messages({ messages, userInitials = "?" }) {
   const containerRef            = useRef(null);
+  const contentRef              = useRef(null);
   const [stickToBottom, setStick] = useState(true);
   const stickRef                = useRef(true);
 
@@ -61,6 +62,18 @@ export function Messages({ messages, userInitials = "?" }) {
     if (!el) return;
     el.scrollTop = el.scrollHeight;
   }, [messages]);
+
+  useEffect(() => {
+    const el      = containerRef.current;
+    const content = contentRef.current;
+    if (!el || !content || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => {
+      if (!stickRef.current) return;
+      el.scrollTop = el.scrollHeight;
+    });
+    ro.observe(content);
+    return () => ro.disconnect();
+  }, []);
 
   const streaming      = isStreaming(messages);
   const showJumpButton = streaming && !stickToBottom;
@@ -86,6 +99,7 @@ export function Messages({ messages, userInitials = "?" }) {
   return (
     <div className="messages-wrap">
       <div className="messages" ref={containerRef}>
+        <div className="messages-content" ref={contentRef}>
         {messages.map((msg) => {
           const isAi    = msg.role === "ai";
           const isEmpty = isAi && !msg.streaming && isEmptyContent(msg.content);
@@ -101,13 +115,14 @@ export function Messages({ messages, userInitials = "?" }) {
                 ) : (
                   <>
                     <MessageBubble content={msg.content} streaming={msg.streaming} />
-                    {isAi && !msg.streaming && <MessageCitations citations={msg.citations} />}
+                    {isAi && <MessageCitations citations={msg.citations} />}
                   </>
                 )}
               </div>
             </div>
           );
         })}
+        </div>
       </div>
       {showJumpButton && (
         <button

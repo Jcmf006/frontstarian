@@ -14,7 +14,7 @@ const NEW_CHAT_TITLE = "Nova conversa";
 export function ChatApp() {
   const {
     toast,
-    refreshChats,
+    addChat,
     setActiveChatId,
     setSidebarOpen,
     userInitials,
@@ -27,9 +27,15 @@ export function ChatApp() {
   const [chatTitle, setChatTitle]     = useState(NEW_CHAT_TITLE);
   const [loadingChat, setLoadingChat] = useState(false);
 
-  const handleChatCreated = async (newChatId) => {
-    setActiveChatId(newChatId);
-    await refreshChats();
+  const handleChatCreated = (info) => {
+    setActiveChatId(info.id);
+    const fallbackTitle = info.question ? info.question.slice(0, 60) : NEW_CHAT_TITLE;
+    addChat({
+      id:        info.id,
+      title:     info.title || fallbackTitle,
+      folder_id: info.folder_id ?? null,
+    });
+    setChatTitle(info.title || fallbackTitle);
   };
 
   const { messages, busy, sendText, selectChat, resetChat } =

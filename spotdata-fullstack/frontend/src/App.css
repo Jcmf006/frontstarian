@@ -853,6 +853,12 @@ input {
   min-height: 0;
 }
 
+.messages-content {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
 .scroll-to-bottom {
   position: absolute;
   bottom: 14px;
@@ -1265,6 +1271,7 @@ input {
  
 .send-btn:hover { opacity: 0.85; }
 .send-btn:disabled { opacity: 0.25; cursor: not-allowed; }
+.send-btn[aria-busy="true"] { opacity: 1; cursor: progress; }
  
 .toast-container {
   position: fixed;
@@ -1876,13 +1883,56 @@ input {
   font-size: 12px;
 }
 
+.msg-citations-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  border: 0.5px solid var(--border2);
+  padding: 6px 10px;
+  margin: 0 0 6px;
+  border-radius: 6px;
+  cursor: pointer;
+  color: var(--muted);
+  font: inherit;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.msg-citations-toggle:hover {
+  background: var(--surface);
+  border-color: var(--accent);
+  color: var(--fg);
+}
+
+.msg-citations-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.msg-citations-chevron {
+  display: inline-block;
+  flex: 0 0 auto;
+  color: var(--accent);
+  transition: transform 150ms ease;
+}
+
+.msg-citations-chevron.open {
+  transform: rotate(90deg);
+}
+
 .msg-citations-title {
   font-size: 10px;
   font-weight: 500;
   text-transform: uppercase;
   letter-spacing: 0.5px;
   color: var(--muted);
-  margin-bottom: 4px;
+}
+
+.msg-citations-count {
+  margin-left: 2px;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
 }
 
 .msg-citations-list {

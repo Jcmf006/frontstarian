@@ -28,7 +28,7 @@ export const chatsService = {
     return data;
   },
 
-  async sendMessageStream({ question, chat_id = null, onMeta, onToken, onCitation, onDone, onError }) {
+  async sendMessageStream({ question, chat_id = null, onMeta, onToken, onCitations, onDone, onError }) {
     const body = chat_id ? { question, chat_id } : { question };
 
     const response = await api.post("/chats/messages", body, {
@@ -46,11 +46,11 @@ export const chatsService = {
       let event;
       try { event = JSON.parse(trimmed); } catch { return; }
       switch (event?.type) {
-        case "meta":     onMeta?.(event);                break;
-        case "token":    onToken?.(event.content ?? ""); break;
-        case "citation": onCitation?.(event.citation);   break;
-        case "done":     onDone?.(event);                break;
-        case "error":    onError?.(event);               break;
+        case "meta":      onMeta?.(event);                                    break;
+        case "token":     onToken?.(event.content ?? "");                     break;
+        case "citations": onCitations?.(Array.isArray(event.citations) ? event.citations : []); break;
+        case "done":      onDone?.(event);                                    break;
+        case "error":     onError?.(event);                                   break;
       }
     };
 

@@ -48,6 +48,11 @@ export function AppLayout() {
     }
   }, [toast]);
 
+  const addChat = useCallback((chat) => {
+    if (!chat?.id) return;
+    setChats((prev) => (prev.some((c) => c.id === chat.id) ? prev : [chat, ...prev]));
+  }, []);
+
   const refreshFolders = useCallback(async () => {
     try {
       const list = await foldersService.list();
@@ -177,6 +182,7 @@ export function AppLayout() {
   const contextValue = {
     toast,
     refreshChats,
+    addChat,
     activeChatId,
     setActiveChatId,
     sidebarOpen,
