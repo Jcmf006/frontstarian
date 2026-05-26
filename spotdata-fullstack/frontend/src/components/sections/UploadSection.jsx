@@ -63,52 +63,92 @@ export function UploadSection({ onResult, toast }) {
     }
   };
 
+  const openPicker = () => inputRef.current?.click();
+  const clearFile  = (e) => {
+    e.stopPropagation();
+    setFile(null);
+    setSourceName("");
+    if (inputRef.current) inputRef.current.value = "";
+  };
+
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+    <div className={`upload-form ${loading ? "upload-form--loading" : ""}`}>
+      <input
+        ref={inputRef}
+        type="file"
+        accept={ACCEPT_ATTR}
+        style={{ display: "none" }}
+        onChange={(e) => handleFile(e.target.files[0])}
+        disabled={loading}
+      />
+
       <div
         className={`dropzone ${drag ? "dropzone--active" : ""} ${file ? "dropzone--filled" : ""}`}
-        onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
+        onDragOver={(e) => { if (!loading) { e.preventDefault(); setDrag(true); } }}
         onDragLeave={() => setDrag(false)}
-        onDrop={handleDrop}
-        onClick={() => inputRef.current.click()}
+        onDrop={loading ? undefined : handleDrop}
       >
-        <input
-          ref={inputRef}
-          type="file"
-          accept={ACCEPT_ATTR}
-          style={{ display: "none" }}
-          onChange={(e) => handleFile(e.target.files[0])}
-        />
         {file ? (
           <div className="dropzone-file">
-            <span>📄</span>
-            <span className="dropzone-filename">{file.name}</span>
-            <span className="dropzone-size">{(file.size / 1024).toFixed(1)} KB</span>
+            <span className="dropzone-file-icon">📄</span>
+            <div className="dropzone-file-info">
+              <span className="dropzone-filename">{file.name}</span>
+              <span className="dropzone-size">{(file.size / 1024).toFixed(1)} KB</span>
+            </div>
+            <button
+              type="button"
+              className="dropzone-clear"
+              onClick={clearFile}
+              aria-label="Remover arquivo"
+              disabled={loading}
+            >
+              ×
+            </button>
           </div>
         ) : (
           <div className="dropzone-placeholder">
-            <span className="dropzone-hint">arraste ou clique para selecionar</span>
+            <span className="dropzone-icon">📁</span>
+            <span className="dropzone-hint">Arraste o arquivo aqui ou</span>
+            <button
+              type="button"
+              className="dropzone-pick-btn"
+              onClick={openPicker}
+              disabled={loading}
+            >
+              Selecionar arquivo
+            </button>
             <span className="dropzone-types">PDF · DOC · DOCX · PNG · JPG · TXT · MD</span>
           </div>
         )}
       </div>
 
-      <input
-        className="input"
-        placeholder="nome da fonte (ex: relatorio-q1.pdf)"
-        value={sourceName}
-        onChange={(e) => setSourceName(e.target.value)}
-      />
+      <label className="upload-label">
+        <span>Nome da fonte</span>
+        <input
+          className="input"
+          placeholder="ex: relatorio-q1.pdf"
+          value={sourceName}
+          onChange={(e) => setSourceName(e.target.value)}
+          disabled={loading}
+        />
+      </label>
 
       <button
-        className="send-btn"
-        style={{ width: "100%", borderRadius: "8px", padding: "10px", fontSize: "13px" }}
+        type="button"
+        className="upload-submit"
         onClick={submit}
         disabled={loading || !file}
       >
         {loading ? <span className="spinner" /> : null}
-        {loading ? "processando…" : "enviar documento"}
+        {loading ? "Enviando…" : "Enviar documento"}
       </button>
+
+      {loading && (
+        <div className="upload-overlay" aria-live="polite">
+          <span className="spinner spinner--lg" />
+          <span>Indexando documento…</span>
+        </div>
+      )}
     </div>
   );
 }

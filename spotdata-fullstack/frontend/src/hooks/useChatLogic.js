@@ -1,17 +1,11 @@
 import { useCallback, useRef, useState } from "react";
 import { chatsService } from "../services";
-import { INITIAL_MESSAGE } from "../constants/chat.js";
 import { extractErrorMessage } from "../helpers/errors.js";
 
-const SECTION_PATTERNS = [
-  { mode: "upload", regex: /upload|arquivo|enviar|anexar/i, reply: "Claro! Use o painel abaixo para selecionar o arquivo:" },
-  { mode: "text",   regex: /^(quero )?indexar (um )?texto|colar texto|ingest/i, reply: "Perfeito! Cole o texto abaixo e eu processo pra você:" },
-  { mode: "search", regex: /^(quero )?(buscar|procurar|encontrar|search)( um)? documento/i, reply: "Tudo certo! Use o campo abaixo para buscar nos documentos indexados:" },
-  { mode: "list",   regex: /^(listar|liste|listar) (todos os )?documentos|listar arquivos/i, reply: "Aqui estão os documentos indexados:" },
-];
+const EMPTY_STATUSES = new Set(["insufficient_information", "not_found"]);
 
-function detectSection(plain) {
-  return SECTION_PATTERNS.find((p) => p.regex.test(plain));
+function normalizeStreamContent(text) {
+  return text.replace(/\\\n/g, "\n\n").replace(/\\/g, "\n");
 }
 
 function htmlToPlain(input) {
@@ -30,21 +24,18 @@ function backendRoleToLocal(role) {
 function mapBackendMessages(messages) {
   if (!Array.isArray(messages)) return [];
   return messages.map((m, idx) => ({
-    id: m.id ?? `${idx}-${Date.now()}`,
-    role: backendRoleToLocal(m.role),
-    content: m.content ?? "",
+    id:        m.id ?? `${idx}-${Date.now()}`,
+    role:      backendRoleToLocal(m.role),
+    content:   m.content ?? "",
     citations: Array.isArray(m.citations) ? m.citations : [],
   }));
 }
 
 export function useChatLogic({ onChatCreated, toast } = {}) {
-  const [messages, setMessages] = useState([INITIAL_MESSAGE]);
-  const [typing, setTyping]     = useState(false);
-  const [mode, setMode]         = useState(null);
-  const [chatId, setChatId]     = useState(null);
+  const [messages, setMessages] = useState([]);
+  const [busy, setBusy]         = useState(false);
 
   const chatIdRef = useRef(null);
-  chatIdRef.current = chatId;
 
   const addMsg = useCallback((content, role, extras = {}) => {
     setMessages((p) => [
@@ -53,94 +44,101 @@ export function useChatLogic({ onChatCreated, toast } = {}) {
     ]);
   }, []);
 
-  const aiReply = useCallback((content) => {
-    setTyping(true);
-    setTimeout(() => {
-      setTyping(false);
-      addMsg(content, "ai");
-      setMode(null);
-    }, 400);
-  }, [addMsg]);
+  const updateMsg = useCallback((id, patch) => {
+    setMessages((p) => p.map((m) => (m.id === id ? { ...m, ...patch } : m)));
+  }, []);
+
+  const setCitations = useCallback((id, citations) => {
+    const safe = Array.isArray(citations) ? citations : [];
+    setMessages((p) => p.map((m) => (m.id === id ? { ...m, citations: safe } : m)));
+  }, []);
 
   const sendText = useCallback(async (input) => {
+    if (busy) return;
     const { html, plain } = htmlToPlain(input);
     if (!plain) return;
 
     addMsg(html, "user");
 
-    const section = detectSection(plain);
-    if (section) {
-      aiReply(section.reply);
-      setMode(section.mode);
-      return;
-    }
+    const aiId = Date.now() + Math.random() + 1;
+    setMessages((p) => [
+      ...p,
+      { id: aiId, role: "ai", content: "", citations: [], streaming: true },
+    ]);
+    setBusy(true);
 
-    setTyping(true);
+    let accumulated = "";
+    let streamError = null;
+
     try {
-      const res = await chatsService.sendMessage({
+      await chatsService.sendMessageStream({
         question: plain,
-        chat_id: chatIdRef.current,
+        chat_id:  chatIdRef.current,
+        onMeta: (meta) => {
+          const wasNew = !chatIdRef.current;
+          const newId  = meta?.chat_id ?? chatIdRef.current;
+          if (newId && newId !== chatIdRef.current) {
+            chatIdRef.current = newId;
+            if (wasNew && onChatCreated) {
+              onChatCreated({
+                id:        newId,
+                title:     meta?.title,
+                folder_id: meta?.folder_id ?? null,
+                question:  plain,
+              });
+            }
+          }
+        },
+        onToken: (chunk) => {
+          if (!chunk) return;
+          accumulated += chunk;
+          updateMsg(aiId, { content: normalizeStreamContent(accumulated) });
+        },
+        onCitations: (citations) => {
+          setCitations(aiId, citations);
+        },
+        onError: (err) => {
+          streamError = err;
+          toast?.(err?.message || "Erro ao gerar resposta.", "error");
+          updateMsg(aiId, {
+            content: accumulated ? normalizeStreamContent(accumulated) : "",
+            streaming: false,
+          });
+        },
+        onDone: (done) => {
+          if (done?.status && EMPTY_STATUSES.has(done.status)) {
+            updateMsg(aiId, { content: "", streaming: false });
+            return;
+          }
+          updateMsg(aiId, { streaming: false });
+        },
       });
-      const wasNew = !chatIdRef.current;
-      const newChatId = res.chat_id ?? chatIdRef.current;
-      if (newChatId && newChatId !== chatIdRef.current) {
-        setChatId(newChatId);
-        chatIdRef.current = newChatId;
-      }
-      const answer = res.answer ?? "Sem resposta.";
-      const citations = Array.isArray(res.citations) ? res.citations : [];
-      addMsg(answer, "ai", { citations });
-      setMode(null);
-      if (wasNew && newChatId && onChatCreated) onChatCreated(newChatId);
     } catch (err) {
-      toast?.(extractErrorMessage(err), "error");
-      addMsg(
-        "Não consegui processar sua mensagem agora. Tente novamente em instantes.",
-        "ai",
-      );
+      const msg = streamError?.message || extractErrorMessage(err);
+      toast?.(msg, "error");
+      updateMsg(aiId, {
+        content: accumulated ? normalizeStreamContent(accumulated) : "",
+        streaming: false,
+      });
     } finally {
-      setTyping(false);
+      setBusy(false);
     }
-  }, [addMsg, aiReply, onChatCreated, toast]);
-
-  const onSuggestion = useCallback((action) => {
-    const labels = {
-      search: "quero buscar um documento",
-      upload: "quero fazer upload",
-      text:   "quero indexar um texto",
-      list:   "listar todos os documentos",
-    };
-    sendText(labels[action]);
-  }, [sendText]);
-
-  const onResult = useCallback((content) => {
-    addMsg(content, "ai");
-    setMode(null);
-  }, [addMsg]);
+  }, [addMsg, busy, onChatCreated, setCitations, toast, updateMsg]);
 
   const selectChat = useCallback((detail) => {
-    const backendMessages = mapBackendMessages(detail?.messages);
-    setMessages(backendMessages.length ? backendMessages : [INITIAL_MESSAGE]);
-    setChatId(detail?.id ?? null);
+    setMessages(mapBackendMessages(detail?.messages));
     chatIdRef.current = detail?.id ?? null;
-    setMode(null);
   }, []);
 
   const resetChat = useCallback(() => {
-    setMessages([INITIAL_MESSAGE]);
-    setChatId(null);
+    setMessages([]);
     chatIdRef.current = null;
-    setMode(null);
   }, []);
 
   return {
     messages,
-    typing,
-    mode,
-    chatId,
+    busy,
     sendText,
-    onSuggestion,
-    onResult,
     selectChat,
     resetChat,
   };

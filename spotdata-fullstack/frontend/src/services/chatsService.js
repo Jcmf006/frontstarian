@@ -1,4 +1,5 @@
 import api from "./api.js";
+import { useStreamReader } from "../helpers/useStreamReader.js";
 
 export const chatsService = {
   async list(folderId = null) {
@@ -27,11 +28,45 @@ export const chatsService = {
     return data;
   },
 
-  async sendMessage(payload) {
-    const { question, chat_id = null } = payload;
+  async sendMessageStream({ question, chat_id = null, onMeta, onToken, onCitations, onDone, onError }) {
     const body = chat_id ? { question, chat_id } : { question };
-    const { data } = await api.post("/chats/messages", body);
 
-    return data;
+    const response = await api.post("/chats/messages", body, {
+      headers: { Accept: "text/event-stream" },
+      responseType: "stream",
+      adapter: "fetch",
+      __skipLoading: true,
+    });
+
+    let buffer = "";
+
+    const dispatch = (line) => {
+      const trimmed = line.trim();
+      if (!trimmed) return;
+      let event;
+      try { event = JSON.parse(trimmed); } catch { return; }
+      switch (event?.type) {
+        case "meta":      onMeta?.(event);                                    break;
+        case "token":     onToken?.(event.content ?? "");                     break;
+        case "citations": onCitations?.(Array.isArray(event.citations) ? event.citations : []); break;
+        case "done":      onDone?.(event);                                    break;
+        case "error":     onError?.(event);                                   break;
+      }
+    };
+
+    await useStreamReader({
+      response: response.data,
+      onData: (chunk) => {
+        buffer += chunk;
+        let nl;
+        while ((nl = buffer.indexOf("\n")) !== -1) {
+          dispatch(buffer.slice(0, nl));
+          buffer = buffer.slice(nl + 1);
+        }
+      },
+      onDone: () => {
+        if (buffer.trim()) dispatch(buffer);
+      },
+    });
   },
 };
