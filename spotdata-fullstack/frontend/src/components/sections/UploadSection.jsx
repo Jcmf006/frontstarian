@@ -1,5 +1,5 @@
-import { useRef, useState } from "react";
-import { documentsService } from "../../services";
+import { useEffect, useRef, useState } from "react";
+import { categoriesService, documentsService } from "../../services";
 import { extractErrorMessage } from "../../helpers/errors.js";
 
 const ALLOWED_EXTENSIONS = [".pdf", ".png", ".jpg", ".jpeg", ".txt", ".md", ".doc", ".docx"];
@@ -16,7 +16,31 @@ export function UploadSection({ onResult, toast }) {
   const [sourceName, setSourceName] = useState("");
   const [loading, setLoading] = useState(false);
   const [drag, setDrag] = useState(false);
+  const [categories, setCategories] = useState([]);
+  const [categoryId, setCategoryId] = useState("");
+  const [catsLoading, setCatsLoading] = useState(true);
   const inputRef = useRef();
+
+  useEffect(() => {
+    let cancelled = false;
+    categoriesService
+      .list()
+      .then((cats) => {
+        if (cancelled) return;
+        const list = Array.isArray(cats) ? cats : cats?.items ?? [];
+        setCategories(list);
+        if (list.length) setCategoryId((prev) => prev || list[0].id);
+      })
+      .catch((e) => {
+        if (!cancelled) toast(extractErrorMessage(e), "error");
+      })
+      .finally(() => {
+        if (!cancelled) setCatsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleFile = (f) => {
     if (!f) return;
@@ -44,9 +68,10 @@ export function UploadSection({ onResult, toast }) {
 
   const submit = async () => {
     if (!file) { toast("Selecione um arquivo", "error"); return; }
+    if (!categoryId) { toast("Selecione uma categoria", "error"); return; }
     setLoading(true);
     try {
-      const res = await documentsService.upload(file, sourceName || file.name);
+      const res = await documentsService.upload(file, sourceName || file.name, categoryId);
       const docId = res.document_id ?? res.id ?? res.version?.id;
       const versionNum = res.version?.version_number;
       const versionInfo = versionNum ? ` · versão <strong>v${versionNum}</strong>` : "";
@@ -123,6 +148,33 @@ export function UploadSection({ onResult, toast }) {
       </div>
 
       <label className="upload-label">
+        <span>Categoria</span>
+        <select
+          className="input"
+          value={categoryId}
+          onChange={(e) => setCategoryId(e.target.value)}
+          disabled={loading || catsLoading || categories.length === 0}
+        >
+          {catsLoading ? (
+            <option value="">Carregando categorias…</option>
+          ) : categories.length === 0 ? (
+            <option value="">Nenhuma categoria disponível</option>
+          ) : (
+            categories.map((c) => (
+              <option key={c.id} value={c.id}>{c.name}</option>
+            ))
+          )}
+        </select>
+      </label>
+
+      {!catsLoading && categories.length === 0 && (
+        <p className="upload-note" style={{ color: "#d98b00", fontSize: "0.85rem" }}>
+          Você não está vinculado a nenhuma categoria. Peça a um admin para
+          conceder acesso antes de enviar arquivos.
+        </p>
+      )}
+
+      <label className="upload-label">
         <span>Nome da fonte</span>
         <input
           className="input"
@@ -137,7 +189,7 @@ export function UploadSection({ onResult, toast }) {
         type="button"
         className="upload-submit"
         onClick={submit}
-        disabled={loading || !file}
+        disabled={loading || !file || !categoryId}
       >
         {loading ? <span className="spinner" /> : null}
         {loading ? "Enviando…" : "Enviar documento"}

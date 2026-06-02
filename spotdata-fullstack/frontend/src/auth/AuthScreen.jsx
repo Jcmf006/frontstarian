@@ -43,7 +43,7 @@ function EyeOffIcon({ size = 16, className = "btn-icon" }) {
   );
 }
 
-export function AuthScreen({ mode = "login", onSubmit, onSwitchMode, toast }) {
+export function AuthScreen({ mode = "login", onSubmit, onSwitchMode, onForgotPassword, toast }) {
   const [name, setName]             = useState("");
   const [email, setEmail]           = useState("");
   const [password, setPassword]     = useState("");
@@ -155,6 +155,16 @@ export function AuthScreen({ mode = "login", onSubmit, onSwitchMode, toast }) {
           <button type="submit" className="auth-submit" disabled={submitting}>
             {submitting ? "Aguarde…" : isLogin ? "Entrar" : "Criar conta"}
           </button>
+
+          {isLogin && onForgotPassword && (
+            <button
+              type="button"
+              className="auth-link auth-link--forgot"
+              onClick={() => !submitting && onForgotPassword()}
+            >
+              Esqueceu a senha?
+            </button>
+          )}
         </form>
 
         <p className="auth-footer">

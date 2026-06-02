@@ -4,6 +4,8 @@ import { extractErrorMessage } from "../../helpers/errors.js";
 import { formatBytes, formatDateTime } from "../../helpers/format.js";
 import { triggerBrowserDownload } from "../../helpers/download.js";
 import { useConfirm } from "../feedback/ConfirmDialog.jsx";
+import { useAuth } from "../../auth/AuthContext.jsx";
+import { canManageDocuments } from "../../helpers/roles.js";
 
 function mergeDefined(base, extra) {
   const out = { ...base };
@@ -23,6 +25,8 @@ export function DocumentDetailModal({ doc, onClose, onDeleted, toast }) {
   const [downloadingVer, setDownloadingVer] = useState(null);
   const [deleting, setDeleting]             = useState(false);
   const confirm                             = useConfirm();
+  const { user }                            = useAuth();
+  const canManage                           = canManageDocuments(user?.role);
 
   useEffect(() => {
     if (!doc?.id) return;
@@ -58,7 +62,7 @@ export function DocumentDetailModal({ doc, onClose, onDeleted, toast }) {
   }
 
   async function handleDelete() {
-    if (!detail?.id) return;
+    if (!detail?.id || !canManage) return;
     const name = detail.file_name || "este documento";
     const ok = await confirm({
       title:        "Excluir documento",
@@ -221,15 +225,17 @@ export function DocumentDetailModal({ doc, onClose, onDeleted, toast }) {
         )}
 
         <footer className="modal-footer">
-          <button
-            type="button"
-            className="modal-btn modal-btn--danger"
-            onClick={handleDelete}
-            disabled={loading || !detail?.id || deleting || downloadingVer != null}
-          >
-            {deleting ? <span className="spinner" /> : "🗑"}
-            <span>{deleting ? "Excluindo…" : "Excluir"}</span>
-          </button>
+          {canManage && (
+            <button
+              type="button"
+              className="modal-btn modal-btn--danger"
+              onClick={handleDelete}
+              disabled={loading || !detail?.id || deleting || downloadingVer != null}
+            >
+              {deleting ? <span className="spinner" /> : "🗑"}
+              <span>{deleting ? "Excluindo…" : "Excluir"}</span>
+            </button>
+          )}
           <button type="button" className="modal-btn modal-btn--ghost" onClick={onClose} disabled={deleting}>
             Fechar
           </button>

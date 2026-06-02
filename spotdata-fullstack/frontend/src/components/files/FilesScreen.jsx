@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { documentsService } from "../../services";
 import { extractErrorMessage } from "../../helpers/errors.js";
+import { useAuth } from "../../auth/AuthContext.jsx";
+import { canUpload } from "../../helpers/roles.js";
 import { PageLoader } from "../feedback/PageLoader.jsx";
 import { DocumentDetailModal } from "./DocumentDetailModal.jsx";
 
@@ -40,6 +42,8 @@ export function FilesScreen({ onAction, toast }) {
   const cardRefs                      = useRef({});
   const [params, setParams]           = useSearchParams();
   const requestedDocId                = params.get("doc");
+  const { user }                      = useAuth();
+  const userCanUpload                 = canUpload(user?.role);
 
   const load = async () => {
     setLoading(true);
@@ -93,10 +97,12 @@ export function FilesScreen({ onAction, toast }) {
         >
           {loading ? <span className="spinner" /> : "↻"}
         </button>
-        <button className="files-action-btn" onClick={() => onAction?.("upload")}>
-          <span>📤</span>
-          <span>Enviar arquivo</span>
-        </button>
+        {userCanUpload && (
+          <button className="files-action-btn" onClick={() => onAction?.("upload")}>
+            <span>📤</span>
+            <span>Enviar arquivo</span>
+          </button>
+        )}
       </div>
 
       <div className="files-list">
@@ -107,7 +113,11 @@ export function FilesScreen({ onAction, toast }) {
             <div className="files-empty-icon">📂</div>
             <div className="files-empty-title">Nenhum arquivo indexado</div>
             <div className="files-empty-hint">
-              Use <strong>Enviar arquivo</strong> para começar.
+              {userCanUpload ? (
+                <>Use <strong>Enviar arquivo</strong> para começar.</>
+              ) : (
+                <>Nenhum documento nas suas categorias ainda.</>
+              )}
             </div>
           </div>
         ) : (

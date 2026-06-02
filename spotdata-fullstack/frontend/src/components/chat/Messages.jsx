@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { MessageBubble } from "./MessageBubble.jsx";
 import { MessageCitations } from "./MessageCitations.jsx";
+import { useAuth } from "../../auth/AuthContext.jsx";
+import { canUpload } from "../../helpers/roles.js";
 
 const STICK_THRESHOLD = 80;
 
@@ -12,6 +14,9 @@ function isEmptyContent(content) {
 }
 
 function EmptyAnswerCard() {
+  const { user } = useAuth();
+  const userCanUpload = canUpload(user?.role);
+
   return (
     <div className="empty-answer">
       <div className="empty-answer-icon" aria-hidden="true">📭</div>
@@ -20,13 +25,16 @@ function EmptyAnswerCard() {
           Não encontrei informações suficientes para responder isso.
         </p>
         <p className="empty-answer-hint">
-          Envie um documento sobre o tema para que eu possa consultá-lo na próxima
-          pergunta.
+          {userCanUpload
+            ? "Envie um documento sobre o tema para que eu possa consultá-lo na próxima pergunta."
+            : "Tente reformular a pergunta. Caso precise de novos documentos, peça a um administrador ou editor para enviá-los."}
         </p>
-        <Link to="/upload" className="empty-answer-btn">
-          <span aria-hidden="true">📤</span>
-          <span>Enviar arquivo</span>
-        </Link>
+        {userCanUpload && (
+          <Link to="/upload" className="empty-answer-btn">
+            <span aria-hidden="true">📤</span>
+            <span>Enviar arquivo</span>
+          </Link>
+        )}
       </div>
     </div>
   );

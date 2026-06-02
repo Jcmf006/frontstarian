@@ -4,6 +4,7 @@ import { chatsService, foldersService } from "../../services";
 import { useToast } from "../../hooks/useToast.js";
 import { useAuth } from "../../auth/AuthContext.jsx";
 import { extractErrorMessage } from "../../helpers/errors.js";
+import { roleLabel } from "../../helpers/roles.js";
 import { Sidebar } from "./Sidebar.jsx";
 import { Toast } from "../toast/Toast.jsx";
 import { GlobalLoadingBar } from "../feedback/GlobalLoadingBar.jsx";
@@ -177,6 +178,7 @@ export function AppLayout() {
   const sidebarUser = {
     name:     user?.name || user?.email || "Usuário",
     initials: userInitials(user?.name || user?.email || ""),
+    role:     roleLabel(user?.role),
   };
 
   const contextValue = {

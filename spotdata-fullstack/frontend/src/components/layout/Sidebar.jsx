@@ -776,7 +776,10 @@ export function Sidebar({
         <div className="sidebar-footer">
           <div className="user-row">
             <div className="avatar">{user.initials}</div>
-            <span className="user-name">{user.name}</span>
+            <div className="user-meta">
+              <span className="user-name">{user.name}</span>
+              {user.role && <span className="user-role">{user.role}</span>}
+            </div>
             {highlightPalette && (
               <HighlightColorPicker
                 palette={highlightPalette}
