@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { NavLink } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
 
 const ROOT_KEY = "__root__";
 
@@ -615,6 +615,7 @@ export function Sidebar({
   onRenameChat,
   onDeleteChat,
   user,
+  isAdmin = false,
   onLogout,
   highlightColor,
   highlightPalette,
@@ -625,6 +626,21 @@ export function Sidebar({
   const [creatingRoot, setCreatingRoot] = useState(false);
   const [rootName, setRootName]         = useState("");
   const [submitting, setSubmitting]     = useState(false);
+  const [adminMenuOpen, setAdminMenuOpen] = useState(false);
+  const navigate                        = useNavigate();
+
+  useEffect(() => {
+    if (!adminMenuOpen) return;
+    const onKey = (e) => { if (e.key === "Escape") setAdminMenuOpen(false); };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [adminMenuOpen]);
+
+  function goAdmin(path) {
+    setAdminMenuOpen(false);
+    onClose?.();
+    navigate(path);
+  }
 
   const { foldersByParent, chatsByFolder } = useMemo(
     () => buildTree(folders, chats),
@@ -775,11 +791,30 @@ export function Sidebar({
 
         <div className="sidebar-footer">
           <div className="user-row">
-            <div className="avatar">{user.initials}</div>
-            <div className="user-meta">
-              <span className="user-name">{user.name}</span>
-              {user.role && <span className="user-role">{user.role}</span>}
-            </div>
+            {isAdmin ? (
+              <button
+                type="button"
+                className="user-identity user-identity--btn"
+                onClick={() => setAdminMenuOpen(true)}
+                title="Administração"
+                aria-haspopup="dialog"
+              >
+                <div className="avatar">{user.initials}</div>
+                <div className="user-meta">
+                  <span className="user-name">{user.name}</span>
+                  {user.role && <span className="user-role">{user.role}</span>}
+                </div>
+                <span className="user-identity-caret" aria-hidden="true">⚙</span>
+              </button>
+            ) : (
+              <div className="user-identity">
+                <div className="avatar">{user.initials}</div>
+                <div className="user-meta">
+                  <span className="user-name">{user.name}</span>
+                  {user.role && <span className="user-role">{user.role}</span>}
+                </div>
+              </div>
+            )}
             {highlightPalette && (
               <HighlightColorPicker
                 palette={highlightPalette}
@@ -801,6 +836,58 @@ export function Sidebar({
           </div>
         </div>
       </div>
+
+      {adminMenuOpen && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Administração"
+          onClick={() => setAdminMenuOpen(false)}
+        >
+          <div className="admin-menu-dialog" onClick={(e) => e.stopPropagation()}>
+            <h2 className="admin-menu-title">Administração</h2>
+            <p className="admin-menu-sub">Gerencie usuários e categorias do SpotData.</p>
+            <div className="admin-menu-options">
+              <button
+                type="button"
+                className="admin-menu-option"
+                onClick={() => goAdmin("/admin/users")}
+              >
+                <span className="admin-menu-option-icon" aria-hidden="true">👥</span>
+                <span className="admin-menu-option-text">
+                  <span className="admin-menu-option-title">Gestão de usuários</span>
+                  <span className="admin-menu-option-desc">
+                    Papéis, ativação e categorias por usuário
+                  </span>
+                </span>
+                <span className="admin-menu-option-arrow" aria-hidden="true">→</span>
+              </button>
+              <button
+                type="button"
+                className="admin-menu-option"
+                onClick={() => goAdmin("/admin/categories")}
+              >
+                <span className="admin-menu-option-icon" aria-hidden="true">🏷️</span>
+                <span className="admin-menu-option-text">
+                  <span className="admin-menu-option-title">Gestão de categorias</span>
+                  <span className="admin-menu-option-desc">
+                    Criar, renomear e excluir categorias
+                  </span>
+                </span>
+                <span className="admin-menu-option-arrow" aria-hidden="true">→</span>
+              </button>
+            </div>
+            <button
+              type="button"
+              className="modal-btn modal-btn--ghost admin-menu-close"
+              onClick={() => setAdminMenuOpen(false)}
+            >
+              Fechar
+            </button>
+          </div>
+        </div>
+      )}
     </>
   );
 }

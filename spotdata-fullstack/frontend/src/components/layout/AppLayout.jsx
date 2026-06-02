@@ -4,7 +4,7 @@ import { chatsService, foldersService } from "../../services";
 import { useToast } from "../../hooks/useToast.js";
 import { useAuth } from "../../auth/AuthContext.jsx";
 import { extractErrorMessage } from "../../helpers/errors.js";
-import { roleLabel } from "../../helpers/roles.js";
+import { isAdmin, roleLabel } from "../../helpers/roles.js";
 import { Sidebar } from "./Sidebar.jsx";
 import { Toast } from "../toast/Toast.jsx";
 import { GlobalLoadingBar } from "../feedback/GlobalLoadingBar.jsx";
@@ -210,6 +210,7 @@ export function AppLayout() {
         onRenameChat={handleRenameChat}
         onDeleteChat={handleDeleteChat}
         user={sidebarUser}
+        isAdmin={isAdmin(user?.role)}
         onLogout={logout}
         highlightColor={highlightColor}
         highlightPalette={palette}

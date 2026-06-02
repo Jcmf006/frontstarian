@@ -7,16 +7,20 @@ import { canUpload } from "../../helpers/roles.js";
 
 const STICK_THRESHOLD = 80;
 
+// Viewers can't upload, so an empty answer shows a plain message instead of the
+// "send a document" card — they'd have no action to take on it anyway.
+const VIEWER_EMPTY_ANSWER =
+  "Não encontrei informações suficientes nos documentos disponíveis para responder isso. " +
+  "Tente reformular a pergunta ou peça a um administrador ou editor para enviar documentos sobre o tema.";
+
 function isEmptyContent(content) {
   if (!content) return true;
   const stripped = String(content).replace(/<[^>]+>/g, "").trim();
   return stripped.length === 0;
 }
 
+// Only rendered for users who can upload; the CTA links to the upload screen.
 function EmptyAnswerCard() {
-  const { user } = useAuth();
-  const userCanUpload = canUpload(user?.role);
-
   return (
     <div className="empty-answer">
       <div className="empty-answer-icon" aria-hidden="true">📭</div>
@@ -25,16 +29,12 @@ function EmptyAnswerCard() {
           Não encontrei informações suficientes para responder isso.
         </p>
         <p className="empty-answer-hint">
-          {userCanUpload
-            ? "Envie um documento sobre o tema para que eu possa consultá-lo na próxima pergunta."
-            : "Tente reformular a pergunta. Caso precise de novos documentos, peça a um administrador ou editor para enviá-los."}
+          Envie um documento sobre o tema para que eu possa consultá-lo na próxima pergunta.
         </p>
-        {userCanUpload && (
-          <Link to="/upload" className="empty-answer-btn">
-            <span aria-hidden="true">📤</span>
-            <span>Enviar arquivo</span>
-          </Link>
-        )}
+        <Link to="/upload" className="empty-answer-btn">
+          <span aria-hidden="true">📤</span>
+          <span>Enviar arquivo</span>
+        </Link>
       </div>
     </div>
   );
@@ -45,6 +45,8 @@ function isStreaming(messages) {
 }
 
 export function Messages({ messages, userInitials = "?" }) {
+  const { user }                = useAuth();
+  const userCanUpload           = canUpload(user?.role);
   const containerRef            = useRef(null);
   const contentRef              = useRef(null);
   const [stickToBottom, setStick] = useState(true);
@@ -119,7 +121,11 @@ export function Messages({ messages, userInitials = "?" }) {
               </div>
               <div className="msg-body">
                 {isEmpty ? (
-                  <EmptyAnswerCard />
+                  userCanUpload ? (
+                    <EmptyAnswerCard />
+                  ) : (
+                    <MessageBubble content={VIEWER_EMPTY_ANSWER} />
+                  )
                 ) : (
                   <>
                     <MessageBubble content={msg.content} streaming={msg.streaming} />
