@@ -701,10 +701,28 @@ input {
   flex-shrink: 0;
 }
 
+.user-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  flex: 1;
+  min-width: 0;
+}
+
 .user-name {
   font-size: 13px;
   font-weight: 500;
-  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.user-role {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
 }
 
 .logout-btn,
@@ -2205,6 +2223,12 @@ input {
 
 .auth-link:hover {
   color: var(--accent);
+}
+
+.auth-link--forgot {
+  display: block;
+  margin: 12px auto 0;
+  text-align: center;
 }
 
 .auth-loading {

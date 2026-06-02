@@ -17,9 +17,9 @@ function detectUploadKind(file) {
 
 export const documentsService = {
   async list(params = {}) {
-    const { category = null, limit = 50, offset = 0 } = params;
+    const { categoryId = null, limit = 50, offset = 0 } = params;
     const { data } = await api.get("/documents", {
-      params: { ...(category ? { category } : {}), limit, offset },
+      params: { ...(categoryId ? { category_id: categoryId } : {}), limit, offset },
     });
 
     return data;
@@ -31,11 +31,12 @@ export const documentsService = {
     return data;
   },
 
-  async upload(file, fileName = null) {
+  async upload(file, fileName = null, categoryId = null) {
     const kind = detectUploadKind(file);
     const form = new FormData();
     form.append("kind", kind);
     form.append("file", file);
+    if (categoryId) form.append("category_id", categoryId);
     if (fileName) form.append("file_name", fileName);
 
     const { data } = await api.post("/documents/upload", form, {

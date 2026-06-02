@@ -37,6 +37,7 @@ export function LoginRoute() {
         mode="login"
         onSubmit={handleSubmit}
         onSwitchMode={() => navigate("/register")}
+        onForgotPassword={() => navigate("/forgot-password")}
         toast={toast}
       />
     </>
