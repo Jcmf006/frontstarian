@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
-import { chatsService } from "./services";
+import { chatsService, categoriesService } from "./services";
 import { useChatLogic } from "./hooks/useChatLogic.js";
 import { useLayout } from "./components/layout/AppLayout.jsx";
 import { extractErrorMessage } from "./helpers/errors.js";
@@ -26,6 +26,14 @@ export function ChatApp() {
   const resetKey                      = location.state?.reset;
   const [chatTitle, setChatTitle]     = useState(NEW_CHAT_TITLE);
   const [loadingChat, setLoadingChat] = useState(false);
+  const [categories, setCategories]   = useState([]);
+  const [categoryId, setCategoryId]   = useState(null);
+
+  useEffect(() => {
+    categoriesService.list()
+      .then((list) => setCategories(Array.isArray(list) ? list : []))
+      .catch(() => setCategories([]));
+  }, []);
 
   const handleChatCreated = (info) => {
     setActiveChatId(info.id);
@@ -46,6 +54,7 @@ export function ChatApp() {
       resetChat();
       setChatTitle(NEW_CHAT_TITLE);
       setActiveChatId(null);
+      setCategoryId(null);
       return;
     }
     setActiveChatId(chatIdParam);
@@ -54,6 +63,7 @@ export function ChatApp() {
       .then((detail) => {
         selectChat(detail);
         setChatTitle(detail?.title || NEW_CHAT_TITLE);
+        setCategoryId(detail?.category_id ?? null);
       })
       .catch((err) => toast(extractErrorMessage(err, "Não foi possível abrir a conversa."), "error"))
       .finally(() => setLoadingChat(false));
@@ -63,6 +73,7 @@ export function ChatApp() {
     if (resetKey) {
       resetChat();
       setChatTitle(NEW_CHAT_TITLE);
+      setCategoryId(null);
     }
   }, [resetKey]);
 
@@ -79,7 +90,14 @@ export function ChatApp() {
         <Messages messages={messages} userInitials={userInitials} />
       )}
 
-      <ChatInput onSend={(html) => sendText(html)} disabled={busy} />
+      <ChatInput
+        onSend={(html) => sendText(html, categoryId)}
+        disabled={busy}
+        categories={categories}
+        categoryId={categoryId}
+        onCategoryChange={setCategoryId}
+        categoryLocked={!!chatIdParam || messages.length > 0}
+      />
     </>
   );
 }

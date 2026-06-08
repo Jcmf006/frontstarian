@@ -4,6 +4,9 @@ import { extractErrorMessage } from "../../helpers/errors.js";
 import { useConfirm } from "../feedback/ConfirmDialog.jsx";
 import { PageLoader } from "../feedback/PageLoader.jsx";
 
+// Rows per page in the categories table.
+const PAGE_SIZE = 10;
+
 export function AdminCategoriesScreen({ toast }) {
   const confirm = useConfirm();
   const [categories, setCategories] = useState([]);
@@ -14,6 +17,15 @@ export function AdminCategoriesScreen({ toast }) {
   const [editingId, setEditingId]   = useState(null);
   const [editName, setEditName]     = useState("");
   const [savingIds, setSavingIds]   = useState(() => new Set());
+  const [page, setPage]             = useState(1);
+
+  // Clamp instead of storing: deletions can leave `page` past the last page.
+  const totalPages  = Math.max(1, Math.ceil(categories.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pageItems   = categories.slice(
+    (currentPage - 1) * PAGE_SIZE,
+    currentPage * PAGE_SIZE,
+  );
 
   const load = async () => {
     setLoading(true);
@@ -166,7 +178,7 @@ export function AdminCategoriesScreen({ toast }) {
                 </tr>
               </thead>
               <tbody>
-                {categories.map((cat) => {
+                {pageItems.map((cat) => {
                   const saving    = savingIds.has(cat.id);
                   const isEditing = editingId === cat.id;
                   return (
@@ -239,6 +251,29 @@ export function AdminCategoriesScreen({ toast }) {
                 })}
               </tbody>
             </table>
+            {totalPages > 1 && (
+              <div className="admin-pager">
+                <button
+                  type="button"
+                  className="admin-pager-btn"
+                  onClick={() => setPage(currentPage - 1)}
+                  disabled={currentPage <= 1}
+                >
+                  ‹ Anterior
+                </button>
+                <span className="admin-pager-info">
+                  Página {currentPage} de {totalPages}
+                </span>
+                <button
+                  type="button"
+                  className="admin-pager-btn"
+                  onClick={() => setPage(currentPage + 1)}
+                  disabled={currentPage >= totalPages}
+                >
+                  Próxima ›
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>
