@@ -50,27 +50,4 @@ export const adminService = {
 
     return data;
   },
-
-  // --- user <-> category links ---
-  async userCategories(userId) {
-    const { data } = await api.get(`/admin/users/${userId}/categories`);
-
-    return data;
-  },
-
-  async linkCategory(userId, categoryId) {
-    const { data } = await api.post(`/admin/users/${userId}/categories`, {
-      category_id: categoryId,
-    });
-
-    return data;
-  },
-
-  async unlinkCategory(userId, categoryId) {
-    const { data } = await api.delete(
-      `/admin/users/${userId}/categories/${categoryId}`,
-    );
-
-    return data;
-  },
 };

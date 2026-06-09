@@ -29,7 +29,7 @@ export function UploadSection({ onResult, toast }) {
         if (cancelled) return;
         const list = Array.isArray(cats) ? cats : cats?.items ?? [];
         setCategories(list);
-        if (list.length) setCategoryId((prev) => prev || list[0].id);
+        // Default to "no category" (shared with everyone); the user can opt into one.
       })
       .catch((e) => {
         if (!cancelled) toast(extractErrorMessage(e), "error");
@@ -68,10 +68,10 @@ export function UploadSection({ onResult, toast }) {
 
   const submit = async () => {
     if (!file) { toast("Selecione um arquivo", "error"); return; }
-    if (!categoryId) { toast("Selecione uma categoria", "error"); return; }
     setLoading(true);
     try {
-      const res = await documentsService.upload(file, sourceName || file.name, categoryId);
+      // categoryId === "" means no category: the document is shared with everyone.
+      const res = await documentsService.upload(file, sourceName || file.name, categoryId || null);
       const docId = res.document_id ?? res.id ?? res.version?.id;
       const versionNum = res.version?.version_number;
       const versionInfo = versionNum ? ` · versão <strong>v${versionNum}</strong>` : "";
@@ -148,29 +148,26 @@ export function UploadSection({ onResult, toast }) {
       </div>
 
       <label className="upload-label">
-        <span>Categoria</span>
+        <span>Categoria <span className="upload-optional">(opcional)</span></span>
         <select
           className="input"
           value={categoryId}
           onChange={(e) => setCategoryId(e.target.value)}
-          disabled={loading || catsLoading || categories.length === 0}
+          disabled={loading || catsLoading}
         >
-          {catsLoading ? (
-            <option value="">Carregando categorias…</option>
-          ) : categories.length === 0 ? (
-            <option value="">Nenhuma categoria disponível</option>
-          ) : (
+          <option value="">
+            {catsLoading ? "Carregando categorias…" : "Sem categoria (disponível para todos)"}
+          </option>
+          {!catsLoading &&
             categories.map((c) => (
               <option key={c.id} value={c.id}>{c.name}</option>
-            ))
-          )}
+            ))}
         </select>
       </label>
 
-      {!catsLoading && categories.length === 0 && (
-        <p className="upload-note" style={{ color: "#d98b00", fontSize: "0.85rem" }}>
-          Você não está vinculado a nenhuma categoria. Peça a um admin para
-          conceder acesso antes de enviar arquivos.
+      {!categoryId && (
+        <p className="upload-note">
+          Sem categoria, o documento fica disponível em todas as buscas.
         </p>
       )}
 
@@ -189,7 +186,7 @@ export function UploadSection({ onResult, toast }) {
         type="button"
         className="upload-submit"
         onClick={submit}
-        disabled={loading || !file || !categoryId}
+        disabled={loading || !file}
       >
         {loading ? <span className="spinner" /> : null}
         {loading ? "Enviando…" : "Enviar documento"}

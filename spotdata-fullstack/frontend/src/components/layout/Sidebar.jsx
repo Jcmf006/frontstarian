@@ -3,6 +3,24 @@ import { NavLink, useNavigate } from "react-router-dom";
 
 const ROOT_KEY = "__root__";
 
+function ChevronIcon({ size = 14, className = "btn-icon" }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+    >
+      <polyline points="6 9 12 15 18 9" />
+    </svg>
+  );
+}
+
 function FolderIcon({ open = false, className = "folder-icon" }) {
   return (
     <svg
@@ -626,18 +644,28 @@ export function Sidebar({
   const [creatingRoot, setCreatingRoot] = useState(false);
   const [rootName, setRootName]         = useState("");
   const [submitting, setSubmitting]     = useState(false);
-  const [adminMenuOpen, setAdminMenuOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const userMenuRef                     = useRef(null);
   const navigate                        = useNavigate();
 
   useEffect(() => {
-    if (!adminMenuOpen) return;
-    const onKey = (e) => { if (e.key === "Escape") setAdminMenuOpen(false); };
+    if (!userMenuOpen) return;
+    const onDoc = (e) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(e.target)) {
+        setUserMenuOpen(false);
+      }
+    };
+    const onKey = (e) => { if (e.key === "Escape") setUserMenuOpen(false); };
+    document.addEventListener("mousedown", onDoc);
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [adminMenuOpen]);
+    return () => {
+      document.removeEventListener("mousedown", onDoc);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [userMenuOpen]);
 
   function goAdmin(path) {
-    setAdminMenuOpen(false);
+    setUserMenuOpen(false);
     onClose?.();
     navigate(path);
   }
@@ -791,30 +819,87 @@ export function Sidebar({
 
         <div className="sidebar-footer">
           <div className="user-row">
-            {isAdmin ? (
+            <div className="user-menu" ref={userMenuRef}>
               <button
                 type="button"
-                className="user-identity user-identity--btn"
-                onClick={() => setAdminMenuOpen(true)}
-                title="Administração"
-                aria-haspopup="dialog"
+                className={`user-identity user-identity--btn ${userMenuOpen ? "user-identity--open" : ""}`}
+                onClick={() => setUserMenuOpen((p) => !p)}
+                aria-haspopup="menu"
+                aria-expanded={userMenuOpen}
+                title="Conta"
               >
                 <div className="avatar">{user.initials}</div>
                 <div className="user-meta">
                   <span className="user-name">{user.name}</span>
                   {user.role && <span className="user-role">{user.role}</span>}
                 </div>
-                <span className="user-identity-caret" aria-hidden="true">⚙</span>
+                <span
+                  className={`user-identity-caret ${userMenuOpen ? "user-identity-caret--open" : ""}`}
+                  aria-hidden="true"
+                >
+                  <ChevronIcon size={15} />
+                </span>
               </button>
-            ) : (
-              <div className="user-identity">
-                <div className="avatar">{user.initials}</div>
-                <div className="user-meta">
-                  <span className="user-name">{user.name}</span>
-                  {user.role && <span className="user-role">{user.role}</span>}
+
+              {userMenuOpen && (
+                <div className="user-menu-pop" role="menu">
+                  <div className="user-menu-head">
+                    <div className="avatar avatar--lg">{user.initials}</div>
+                    <div className="user-menu-head-meta">
+                      <span className="user-menu-head-name">{user.name}</span>
+                      {(user.email || user.role) && (
+                        <span className="user-menu-head-sub">
+                          {user.email || user.role}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {isAdmin && (
+                    <>
+                      <div className="user-menu-sep" />
+                      <div className="user-menu-label">Administração</div>
+                      <button
+                        type="button"
+                        className="user-menu-item"
+                        role="menuitem"
+                        onClick={() => goAdmin("/admin/users")}
+                      >
+                        <span className="user-menu-item-icon" aria-hidden="true">👥</span>
+                        <span>Gestão de usuários</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="user-menu-item"
+                        role="menuitem"
+                        onClick={() => goAdmin("/admin/categories")}
+                      >
+                        <span className="user-menu-item-icon" aria-hidden="true">🏷️</span>
+                        <span>Gestão de categorias</span>
+                      </button>
+                    </>
+                  )}
+
+                  {onLogout && (
+                    <>
+                      <div className="user-menu-sep" />
+                      <button
+                        type="button"
+                        className="user-menu-item user-menu-item--danger"
+                        role="menuitem"
+                        onClick={() => { setUserMenuOpen(false); onLogout(); }}
+                      >
+                        <span className="user-menu-item-icon" aria-hidden="true">
+                          <LogoutIcon size={15} />
+                        </span>
+                        <span>Sair</span>
+                      </button>
+                    </>
+                  )}
                 </div>
-              </div>
-            )}
+              )}
+            </div>
+
             {highlightPalette && (
               <HighlightColorPicker
                 palette={highlightPalette}
@@ -822,72 +907,9 @@ export function Sidebar({
                 onChange={onHighlightColorChange}
               />
             )}
-            {onLogout && (
-              <button
-                type="button"
-                className="logout-btn"
-                onClick={onLogout}
-                aria-label="Sair"
-                title="Sair"
-              >
-                <LogoutIcon />
-              </button>
-            )}
           </div>
         </div>
       </div>
-
-      {adminMenuOpen && (
-        <div
-          className="modal-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Administração"
-          onClick={() => setAdminMenuOpen(false)}
-        >
-          <div className="admin-menu-dialog" onClick={(e) => e.stopPropagation()}>
-            <h2 className="admin-menu-title">Administração</h2>
-            <p className="admin-menu-sub">Gerencie usuários e categorias do SpotData.</p>
-            <div className="admin-menu-options">
-              <button
-                type="button"
-                className="admin-menu-option"
-                onClick={() => goAdmin("/admin/users")}
-              >
-                <span className="admin-menu-option-icon" aria-hidden="true">👥</span>
-                <span className="admin-menu-option-text">
-                  <span className="admin-menu-option-title">Gestão de usuários</span>
-                  <span className="admin-menu-option-desc">
-                    Papéis, ativação e categorias por usuário
-                  </span>
-                </span>
-                <span className="admin-menu-option-arrow" aria-hidden="true">→</span>
-              </button>
-              <button
-                type="button"
-                className="admin-menu-option"
-                onClick={() => goAdmin("/admin/categories")}
-              >
-                <span className="admin-menu-option-icon" aria-hidden="true">🏷️</span>
-                <span className="admin-menu-option-text">
-                  <span className="admin-menu-option-title">Gestão de categorias</span>
-                  <span className="admin-menu-option-desc">
-                    Criar, renomear e excluir categorias
-                  </span>
-                </span>
-                <span className="admin-menu-option-arrow" aria-hidden="true">→</span>
-              </button>
-            </div>
-            <button
-              type="button"
-              className="modal-btn modal-btn--ghost admin-menu-close"
-              onClick={() => setAdminMenuOpen(false)}
-            >
-              Fechar
-            </button>
-          </div>
-        </div>
-      )}
     </>
   );
 }

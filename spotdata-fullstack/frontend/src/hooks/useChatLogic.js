@@ -53,10 +53,13 @@ export function useChatLogic({ onChatCreated, toast } = {}) {
     setMessages((p) => p.map((m) => (m.id === id ? { ...m, citations: safe } : m)));
   }, []);
 
-  const sendText = useCallback(async (input) => {
+  const sendText = useCallback(async (input, categoryId = null) => {
     if (busy) return;
     const { html, plain } = htmlToPlain(input);
     if (!plain) return;
+
+    // Category is bound to the chat at creation time, so only send it for a new chat.
+    const isNewChat = !chatIdRef.current;
 
     addMsg(html, "user");
 
@@ -74,6 +77,7 @@ export function useChatLogic({ onChatCreated, toast } = {}) {
       await chatsService.sendMessageStream({
         question: plain,
         chat_id:  chatIdRef.current,
+        category_id: isNewChat ? categoryId : null,
         onMeta: (meta) => {
           const wasNew = !chatIdRef.current;
           const newId  = meta?.chat_id ?? chatIdRef.current;

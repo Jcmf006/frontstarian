@@ -177,6 +177,7 @@ export function AppLayout() {
 
   const sidebarUser = {
     name:     user?.name || user?.email || "Usuário",
+    email:    user?.email || "",
     initials: userInitials(user?.name || user?.email || ""),
     role:     roleLabel(user?.role),
   };

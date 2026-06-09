@@ -28,8 +28,11 @@ export const chatsService = {
     return data;
   },
 
-  async sendMessageStream({ question, chat_id = null, onMeta, onToken, onCitations, onDone, onError }) {
-    const body = chat_id ? { question, chat_id } : { question };
+  async sendMessageStream({ question, chat_id = null, category_id = null, onMeta, onToken, onCitations, onDone, onError }) {
+    const body = { question };
+    if (chat_id) body.chat_id = chat_id;
+    // category_id only matters when starting a new chat; the backend ignores it otherwise.
+    if (category_id) body.category_id = category_id;
 
     const response = await api.post("/chats/messages", body, {
       headers: { Accept: "text/event-stream" },
